@@ -1,14 +1,3 @@
-// Mete el JavaScript y el CSS compilados dentro del index.html, para que la
-// carpeta dist se pueda abrir con doble clic, sin levantar un servidor.
-//
-// Por qué hace falta: los navegadores bloquean los archivos de JavaScript
-// cargados como módulo cuando la página se abre desde el disco (file://).
-// Si el código está escrito dentro del propio HTML, no hay nada que cargar
-// y el bloqueo no aplica.
-//
-// Se ejecuta solo, después de compilar:  npm run build
-// (ver el script "build" en package.json)
-
 import { readFileSync, writeFileSync, rmSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 
