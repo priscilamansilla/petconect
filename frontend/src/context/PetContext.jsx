@@ -1,5 +1,5 @@
-import { createContext, useContext } from 'react';
-import { mascotas as mascotasIniciales } from '../data/pets';
+import { createContext, useContext, useEffect, useState } from 'react';
+import { api, ErrorApi } from '../api/cliente';
 import { refugios as refugiosIniciales } from '../data/shelters';
 import {
   CIUDADES,
@@ -11,30 +11,15 @@ import {
   TAMANOS,
 } from '../data/options';
 import { useEstadoGuardado } from '../hooks/useEstadoGuardado';
-import {
-  hoy,
-  transicionValidaMascota,
-  validarMascota,
-} from '../utils/reglas';
+import { validarMascota } from '../utils/reglas';
 import { useAuth } from './AuthContext';
 
 const PetContext = createContext(null);
 
-// Las mascotas nuevas todavía no tienen foto propia, así que se les pone una
-// ilustración según la especie.
-const FOTO_POR_ESPECIE = {
-  Perro: 'pets/max.svg',
-  Gato: 'pets/nala.svg',
-  Conejo: 'pets/pelusa.svg',
-};
-
 const ESTADOS_MASCOTA_VALIDOS = Object.values(ESTADOS_MASCOTA);
 
-const ERROR_RN06 =
-  'Solo el refugio responsable puede modificar esta publicación.';
-
-// Deja los datos del formulario listos para guardar: sin espacios sobrantes
-// y con la edad como número (edadEnTexto compara con === 0).
+// Deja los datos del formulario listos para mandar: sin espacios sobrantes
+// y con la edad como número.
 function normalizar(datos) {
   return {
     nombre: datos.nombre.trim(),
@@ -52,7 +37,16 @@ function normalizar(datos) {
   };
 }
 
-// RN05, RN08 y RN23: valida campos, valores permitidos y estado de la mascota para el alta y edición administrativa.
+// Convierte cualquier error en el texto que se muestra en pantalla. Los
+// errores de la API traen el mensaje que escribió el servidor.
+function mensajeDe(error) {
+  return error instanceof ErrorApi
+    ? error.message
+    : 'Ocurrió un error inesperado. Probá de nuevo.';
+}
+
+// RN05, RN08 y RN23: validación de los campos del formulario de admin.
+// El servidor vuelve a validar todo; esto es para marcar el campo en pantalla.
 function validarDatosAdminMascota(datos) {
   const errores = validarMascota(datos);
   if (!ESPECIES.includes(datos.especie)) errores.especie = 'Seleccioná una especie válida.';
@@ -88,14 +82,53 @@ function validarDatosRefugio(datos) {
 
 export function PetProvider({ children }) {
   const { usuarioActual } = useAuth();
-  const [mascotas, setMascotas] = useEstadoGuardado(
-    'mascotas',
-    mascotasIniciales,
-  );
+
+  // Las mascotas vienen de la API. Los refugios siguen locales hasta que
+  // Juana los migre.
+  const [mascotas, setMascotas] = useState([]);
+  const [cargando, setCargando] = useState(true);
+  const [errorCarga, setErrorCarga] = useState('');
   const [refugios, setRefugios] = useEstadoGuardado(
     'refugios',
     refugiosIniciales,
   );
+
+  // Pide la lista completa al servidor. Se usa al abrir la página, cuando
+  // cambia la sesión y cuando una solicitud modifica el estado de una mascota.
+  async function recargar() {
+    try {
+      const lista = await api.get('/mascotas');
+      setMascotas(lista);
+      setErrorCarga('');
+    } catch (error) {
+      setErrorCarga(mensajeDe(error));
+    } finally {
+      setCargando(false);
+    }
+  }
+
+  useEffect(() => {
+    recargar();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [usuarioActual?.id]);
+
+  // Actualiza (o agrega) una mascota en la lista con lo que devolvió el servidor.
+  function guardarLocal(mascota) {
+    setMascotas((actuales) =>
+      actuales.some((m) => m.id === mascota.id)
+        ? actuales.map((m) => (m.id === mascota.id ? mascota : m))
+        : [...actuales, mascota],
+    );
+  }
+
+  // Ejecuta una acción contra la API y devuelve { ok: false, error } si falla.
+  async function ejecutar(accion) {
+    try {
+      return await accion();
+    } catch (error) {
+      return { ok: false, error: mensajeDe(error) };
+    }
+  }
 
   function obtenerMascota(id) {
     return mascotas.find((m) => m.id === Number(id)) ?? null;
@@ -136,31 +169,18 @@ export function PetProvider({ children }) {
     });
   }
 
-  // RN06: un refugio solo puede modificar las mascotas que administra.
-  // La administración también puede (la pantalla de admin tiene un botón
-  // "Desactivar" sobre cualquier mascota).
-  function puedeAdministrar(mascota) {
-    if (!usuarioActual) return false;
-    if (usuarioActual.rol === ROLES.ADMIN) return true;
-    return (
-      usuarioActual.rol === ROLES.REFUGIO &&
-      usuarioActual.refugioId === mascota.refugioId
-    );
-  }
-
-  // RN02, RN03 y RN21: limita la gestión administrativa de mascotas y refugios al rol administrador.
+  // RN02, RN03 y RN21: la gestión de refugios es solo del administrador.
   function puedeAdministrarCatalogos() {
     return usuarioActual?.rol === ROLES.ADMIN;
   }
 
-  // Todas las funciones de abajo devuelven { ok: true } o
-  // { ok: false, error: 'mensaje para mostrar' }, igual que registrar() e
-  // iniciarSesion() en AuthContext.
+  // Las funciones que modifican datos devuelven una promesa con
+  // { ok: true } o { ok: false, error: 'mensaje para mostrar' }.
+  // Hay que llamarlas con await.
 
-  // RN05: alta de una publicación con todos los campos obligatorios.
-  // La mascota queda asociada al refugio de quien la publica y siempre arranca
-  // como "Disponible".
-  function publicarMascota(datos) {
+  // RN05: alta de una publicación. El servidor la asocia al refugio de la
+  // sesión y siempre la deja "Disponible".
+  async function publicarMascota(datos) {
     if (usuarioActual?.rol !== ROLES.REFUGIO || usuarioActual.refugioId == null) {
       return { ok: false, error: 'Solo un refugio puede publicar mascotas.' };
     }
@@ -170,89 +190,118 @@ export function PetProvider({ children }) {
       return { ok: false, error: 'Revisá los datos del formulario.', errores };
     }
 
-    const nueva = {
-      id: Math.max(0, ...mascotas.map((m) => m.id)) + 1,
-      ...normalizar(datos),
-      estado: ESTADOS_MASCOTA.DISPONIBLE,
-      refugioId: usuarioActual.refugioId,
-      foto: FOTO_POR_ESPECIE[datos.especie] ?? 'favicon.svg',
-      fechaPublicacion: hoy(),
-    };
-
-    setMascotas((actuales) => [...actuales, nueva]);
-    return { ok: true, mascota: nueva };
+    return ejecutar(async () => {
+      const mascota = await api.post('/mascotas', normalizar(datos));
+      guardarLocal(mascota);
+      return { ok: true, mascota };
+    });
   }
 
-  // RN05, RN06, RN21 y RN23: registra la mascota con datos válidos y un refugio existente.
-  function publicarMascotaAdmin(datos) {
+  // RN05, RN06, RN21 y RN23: alta desde el panel de administración.
+  async function publicarMascotaAdmin(datos) {
     if (!puedeAdministrarCatalogos()) {
       return { ok: false, error: 'Solo la administración puede registrar mascotas desde este panel.' };
     }
     const errores = validarDatosAdminMascota(datos);
-    const refugioId = Number(datos.refugioId);
-    const refugio = refugios.find((r) => r.id === refugioId);
-    if (!refugio || !refugio.activo) {
-      errores.refugioId = 'Seleccioná un refugio activo existente.';
-    }
     if (Object.keys(errores).length > 0) {
       return { ok: false, error: 'Revisá los datos de la mascota.', errores };
     }
 
-    const nueva = {
-      id: Math.max(0, ...mascotas.map((m) => m.id)) + 1,
-      ...normalizar(datos),
-      edad: Number(datos.edad),
-      estado: datos.estado,
-      refugioId,
-      foto: FOTO_POR_ESPECIE[datos.especie] ?? 'favicon.svg',
-      fechaPublicacion: hoy(),
-    };
-    setMascotas((actuales) => [...actuales, nueva]);
-    return { ok: true, mascota: nueva };
+    return ejecutar(async () => {
+      let mascota = await api.post('/mascotas', {
+        ...normalizar(datos),
+        refugioId: Number(datos.refugioId),
+      });
+
+      // El servidor siempre crea la mascota "Disponible". Si el administrador
+      // eligió otro estado, se pide el cambio aparte (el servidor valida la
+      // transición).
+      if (datos.estado && datos.estado !== mascota.estado) {
+        try {
+          mascota = await api.patch(`/mascotas/${mascota.id}/estado`, {
+            estado: datos.estado,
+          });
+        } catch (error) {
+          guardarLocal(mascota);
+          return {
+            ok: false,
+            error: `La mascota se creó como «Disponible», pero no se pudo cambiar el estado: ${mensajeDe(error)}`,
+          };
+        }
+      }
+
+      guardarLocal(mascota);
+      return { ok: true, mascota };
+    });
   }
 
-  // RN06, RN08, RN21, RN23 y RN24: actualiza la publicación sin romper su refugio ni sus transiciones de estado.
-  function editarMascotaAdmin(id, datos) {
+  // RN06 y RN08: edita los datos de una publicación. Si el estado cambia, el
+  // servidor controla que sea una transición válida y que el refugio sea el
+  // responsable.
+  async function editarMascota(id, datos) {
+    const errores = validarMascota(datos);
+    if (Object.keys(errores).length > 0) {
+      return { ok: false, error: 'Revisá los datos del formulario.', errores };
+    }
+
+    return ejecutar(async () => {
+      const cuerpo = {
+        ...normalizar(datos),
+        ...(datos.estado !== undefined ? { estado: datos.estado } : {}),
+      };
+      const mascota = await api.put(`/mascotas/${Number(id)}`, cuerpo);
+      guardarLocal(mascota);
+      return { ok: true, mascota };
+    });
+  }
+
+  // RN06, RN08, RN21, RN23 y RN24: edición desde el panel de administración.
+  async function editarMascotaAdmin(id, datos) {
     if (!puedeAdministrarCatalogos()) {
       return { ok: false, error: 'Solo la administración puede editar mascotas desde este panel.' };
     }
-    const actual = obtenerMascota(id);
-    if (!actual) return { ok: false, error: 'No encontramos esa mascota.' };
     const errores = validarDatosAdminMascota(datos);
-    const refugioId = Number(datos.refugioId);
-    const refugio = refugios.find((r) => r.id === refugioId);
-    if (!refugio || (!refugio.activo && actual.refugioId !== refugioId)) {
-      errores.refugioId = 'Seleccioná un refugio activo existente.';
-    }
     if (Object.keys(errores).length > 0) {
       return { ok: false, error: 'Revisá los datos de la mascota.', errores };
     }
-    if (
-      datos.estado !== actual.estado &&
-      !transicionValidaMascota(actual.estado, datos.estado)
-    ) {
-      return {
-        ok: false,
-        error: `Una mascota «${actual.estado}» no puede pasar a «${datos.estado}».`,
-      };
-    }
 
-    setMascotas((actuales) =>
-      actuales.map((m) =>
-        m.id === actual.id
-          ? {
-              ...m,
-              ...normalizar(datos),
-              edad: Number(datos.edad),
-              estado: datos.estado,
-              refugioId,
-              foto: FOTO_POR_ESPECIE[datos.especie] ?? m.foto,
-            }
-          : m,
-      ),
-    );
-    return { ok: true };
+    return ejecutar(async () => {
+      const mascota = await api.put(`/mascotas/${Number(id)}`, {
+        ...normalizar(datos),
+        refugioId: Number(datos.refugioId),
+        estado: datos.estado,
+      });
+      guardarLocal(mascota);
+      return { ok: true, mascota };
+    });
   }
+
+  // RN08: cambio de estado. El servidor valida la transición y quién lo pide.
+  async function cambiarEstado(id, nuevoEstado) {
+    return ejecutar(async () => {
+      const mascota = await api.patch(`/mascotas/${Number(id)}/estado`, {
+        estado: nuevoEstado,
+      });
+      guardarLocal(mascota);
+      return { ok: true };
+    });
+  }
+
+  // RN09: el servidor decide. Si la mascota tiene solicitudes la desactiva;
+  // si no, la elimina. Ya no hace falta avisar si tiene solicitudes.
+  async function eliminarMascota(id) {
+    return ejecutar(async () => {
+      const resultado = await api.borrar(`/mascotas/${Number(id)}`);
+      if (resultado.desactivada) {
+        guardarLocal(resultado.mascota);
+      } else {
+        setMascotas((actuales) => actuales.filter((m) => m.id !== Number(id)));
+      }
+      return { ok: true, desactivada: Boolean(resultado.desactivada) };
+    });
+  }
+
+  // ---- Refugios (Juana): siguen locales hasta que los migre ----
 
   // RN21 y RN23: crea refugios con correo único y datos validados.
   function crearRefugioAdmin(datos) {
@@ -311,85 +360,12 @@ export function PetProvider({ children }) {
     return { ok: true };
   }
 
-  // RN06 y RN08: edita los datos de una publicación. Si el estado cambia, tiene
-  // que ser una transición válida. El refugio y la fecha de publicación no se
-  // tocan nunca.
-  function editarMascota(id, datos) {
-    const actual = obtenerMascota(id);
-    if (!actual) return { ok: false, error: 'No encontramos esa mascota.' };
-    if (!puedeAdministrar(actual)) return { ok: false, error: ERROR_RN06 };
-
-    const errores = validarMascota(datos);
-    if (Object.keys(errores).length > 0) {
-      return { ok: false, error: 'Revisá los datos del formulario.', errores };
-    }
-
-    const cambiaEstado =
-      datos.estado !== undefined && datos.estado !== actual.estado;
-    if (cambiaEstado && !transicionValidaMascota(actual.estado, datos.estado)) {
-      return {
-        ok: false,
-        error: `Una mascota «${actual.estado}» no puede pasar a «${datos.estado}».`,
-      };
-    }
-
-    const cambios = {
-      ...normalizar(datos),
-      estado: cambiaEstado ? datos.estado : actual.estado,
-    };
-
-    setMascotas((actuales) =>
-      actuales.map((m) => (m.id === actual.id ? { ...m, ...cambios } : m)),
-    );
-    return { ok: true };
-  }
-
-  // RN08: los cambios de estado tienen que respetar las transiciones válidas.
-  // Con { automatico: true } no se controla quién lo pide: lo usa el contexto
-  // de solicitudes cuando el cambio es consecuencia de una solicitud (por
-  // ejemplo, una adopción aprobada por el refugio o una solicitud cancelada
-  // por el adoptante).
-  function cambiarEstado(id, nuevoEstado, { automatico = false } = {}) {
-    const mascota = obtenerMascota(id);
-    if (!mascota) return { ok: false, error: 'No encontramos esa mascota.' };
-    if (!automatico && !puedeAdministrar(mascota)) {
-      return { ok: false, error: ERROR_RN06 };
-    }
-    if (!transicionValidaMascota(mascota.estado, nuevoEstado)) {
-      return {
-        ok: false,
-        error: `Una mascota «${mascota.estado}» no puede pasar a «${nuevoEstado}».`,
-      };
-    }
-
-    setMascotas((actuales) =>
-      actuales.map((m) =>
-        m.id === mascota.id ? { ...m, estado: nuevoEstado } : m,
-      ),
-    );
-    return { ok: true };
-  }
-
-  // RN09: una mascota con solicitudes no se elimina, se desactiva.
-  // Este contexto no puede ver las solicitudes (el de solicitudes está adentro
-  // de este), así que quien llama avisa si las tiene.
-  function eliminarMascota(id, tieneSolicitudes = false) {
-    const mascota = obtenerMascota(id);
-    if (!mascota) return { ok: false, error: 'No encontramos esa mascota.' };
-    if (!puedeAdministrar(mascota)) return { ok: false, error: ERROR_RN06 };
-
-    if (tieneSolicitudes) {
-      const resultado = cambiarEstado(mascota.id, ESTADOS_MASCOTA.INACTIVA);
-      return resultado.ok ? { ok: true, desactivada: true } : resultado;
-    }
-
-    setMascotas((actuales) => actuales.filter((m) => m.id !== mascota.id));
-    return { ok: true, desactivada: false };
-  }
-
   const valor = {
     mascotas,
     setMascotas,
+    cargando,
+    errorCarga,
+    recargar,
     refugios,
     disponibles: mascotas.filter(
       (m) => m.estado === ESTADOS_MASCOTA.DISPONIBLE,

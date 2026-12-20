@@ -19,7 +19,7 @@ import { ESTADOS_SOLICITUD } from '../../data/options';
 import { fechaEnTexto } from '../../utils/format';
 
 export default function ShelterApplications() {
-  const { usuarioActual, usuarios } = useAuth();
+  const { usuarioActual } = useAuth();
   const { mascotasDeRefugio, obtenerMascota } = usePets();
   const { solicitudes, cambiarEstadoSolicitud, aprobarSolicitud } =
     useApplications();
@@ -32,11 +32,11 @@ export default function ShelterApplications() {
   // RN12: el refugio revisa las solicitudes de sus propias mascotas.
   const mias = solicitudes.filter((s) => idsMascotas.includes(s.mascotaId));
 
-  // Se leen los usuarios del contexto (no de data/users) para que aparezcan
-  // también las personas que se registraron después.
+
+  // El servidor manda el adoptante dentro de cada solicitud.
   function adoptante(id) {
-    const usuario = usuarios.find((u) => u.id === id);
-    return usuario ? `${usuario.nombre} ${usuario.apellido}` : '—';
+    const a = solicitudes.find((s) => s.adoptanteId === id)?.adoptante;
+    return a ? `${a.nombre} ${a.apellido}` : '—';
   }
 
   function mostrarResultado(resultado, textoExito) {
@@ -47,8 +47,8 @@ export default function ShelterApplications() {
     );
   }
 
-  function pasarAEvaluacion(solicitud) {
-    const resultado = cambiarEstadoSolicitud(
+    async function pasarAEvaluacion(solicitud) {
+    const resultado = await cambiarEstadoSolicitud(
       solicitud.id,
       ESTADOS_SOLICITUD.EN_EVALUACION,
       usuarioActual.id,
@@ -58,19 +58,21 @@ export default function ShelterApplications() {
 
   // RN14, RN15 y RN16: al aprobar, la mascota queda adoptada y las demás
   // solicitudes activas de esa mascota se cancelan solas.
-  function aprobar(solicitud) {
+  async function aprobar(solicitud) {
     const mascota = obtenerMascota(solicitud.mascotaId);
     const confirmado = window.confirm(
       `¿Aprobar la adopción de ${mascota?.nombre}? La mascota pasa a «Adoptada» y se cancelan las demás solicitudes activas.`,
     );
     if (!confirmado) return;
 
-    const resultado = aprobarSolicitud(solicitud.id, usuarioActual.id);
+    const resultado = await aprobarSolicitud(solicitud.id, usuarioActual.id);
     mostrarResultado(
       resultado,
       `Aprobaste la solicitud. ${mascota?.nombre} quedó adoptada.`,
     );
   }
+
+  
 
   function abrirRechazo(solicitud) {
     setRechazando(solicitud);
@@ -85,8 +87,8 @@ export default function ShelterApplications() {
   }
 
   // El motivo del rechazo es obligatorio y queda en el historial (RN22).
-  function confirmarRechazo() {
-    const resultado = cambiarEstadoSolicitud(
+    async function confirmarRechazo() {
+    const resultado = await cambiarEstadoSolicitud(
       rechazando.id,
       ESTADOS_SOLICITUD.RECHAZADA,
       usuarioActual.id,

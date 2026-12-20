@@ -24,7 +24,7 @@ import { ESTADOS_MASCOTA } from '../../data/options';
 
 export default function PetDetail() {
   const { id } = useParams();
-  const { obtenerMascota, obtenerRefugio } = usePets();
+  const { obtenerMascota, obtenerRefugio, cargando } = usePets();
   const { usuarioActual, esAdoptante } = useAuth();
   const { tieneSolicitudActiva, crearSolicitud } = useApplications();
   const { esFavorito, alternarFavorito } = useFavorites();
@@ -34,6 +34,14 @@ export default function PetDetail() {
   const [errorSolicitud, setErrorSolicitud] = useState('');
 
   const mascota = obtenerMascota(id);
+
+  if (cargando) {
+    return (
+      <Container className="py-5">
+        <p className="text-body-secondary">Cargando…</p>
+      </Container>
+    );
+  }
 
   if (!mascota) {
     return (
@@ -77,8 +85,8 @@ export default function PetDetail() {
 
   // RN07, RN10 y RN11 se controlan dentro de crearSolicitud(): si algo falla,
   // el mensaje se muestra en el modal.
-  function enviarSolicitud() {
-    const resultado = crearSolicitud({
+   async function enviarSolicitud() {
+    const resultado = await crearSolicitud({
       mascotaId: mascota.id,
       adoptanteId: usuarioActual.id,
       mensaje,

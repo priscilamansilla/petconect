@@ -84,7 +84,7 @@ export default function AdminApplications() {
   }
 
   // RN12, RN13, RN14, RN22 y RN24: aplica solo transiciones autorizadas y confirma acciones importantes.
-  function ejecutarTransicion(estado, motivo = "") {
+  async function ejecutarTransicion(estado, motivo = "") {
     if (!detalle || !usuarioActual) return;
     const confirmar =
       estado === ESTADOS_SOLICITUD.APROBADA
@@ -94,10 +94,9 @@ export default function AdminApplications() {
           : "¿Rechazar esta solicitud con el motivo indicado?";
     if (!window.confirm(confirmar)) return;
 
-    const resultado =
-      estado === ESTADOS_SOLICITUD.APROBADA
-        ? aprobarSolicitud(detalle.id, usuarioActual.id)
-        : cambiarEstadoSolicitud(detalle.id, estado, usuarioActual.id, motivo);
+        const resultado = await (estado === ESTADOS_SOLICITUD.APROBADA
+      ? aprobarSolicitud(detalle.id, usuarioActual.id)
+      : cambiarEstadoSolicitud(detalle.id, estado, usuarioActual.id, motivo));
     if (!resultado.ok) {
       setMensaje({ tipo: "danger", texto: resultado.error });
       return;

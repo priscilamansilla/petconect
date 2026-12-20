@@ -180,7 +180,7 @@ export default function AdminPets() {
   }
 
   // RN05, RN06, RN08, RN21 y RN23: crea o actualiza la publicación mediante el estado compartido del proyecto.
-  function guardar(evento) {
+  async function guardar(evento) {
     evento.preventDefault();
     if (!validar()) return;
     const datos = {
@@ -188,9 +188,9 @@ export default function AdminPets() {
       edad: Number(formulario.edad),
       refugioId: Number(formulario.refugioId),
     };
-    const resultado = mascotaEditada
+    const resultado = await (mascotaEditada
       ? editarMascotaAdmin(mascotaEditada.id, datos)
-      : publicarMascotaAdmin(datos);
+      : publicarMascotaAdmin(datos));
     if (!resultado.ok) {
       setErrores(resultado.errores ?? {});
       setMensaje({ tipo: "danger", texto: resultado.error });
@@ -206,13 +206,13 @@ export default function AdminPets() {
   }
 
   // RN09 y RN24: conserva el historial de solicitudes y confirma antes de borrar o desactivar una publicación.
-  function confirmarEliminacion(mascota) {
+    async function confirmarEliminacion(mascota) {
     const tieneSolicitudes = solicitudesDeMascota(mascota.id).length > 0;
     const texto = tieneSolicitudes
       ? `${mascota.nombre} tiene solicitudes asociadas. Se conservará el historial y la publicación se intentará marcar como inactiva. ¿Continuar?`
       : `¿Eliminar el registro de ${mascota.nombre}? Esta acción no se puede deshacer.`;
     if (!window.confirm(texto)) return;
-    const resultado = eliminarMascota(mascota.id, tieneSolicitudes);
+    const resultado = await eliminarMascota(mascota.id, tieneSolicitudes);
     setMensaje(
       resultado.ok
         ? {
