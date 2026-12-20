@@ -1,310 +1,204 @@
-import { createContext, useContext, useEffect } from "react";
-import { usuarios as usuariosIniciales } from "../data/users";
-import { refugios } from "../data/shelters";
+// Responsable: Priscila Mansilla
+//
+// La sesión del usuario. Antes esto leía el array de usuarios de
+// src/data/users.js y comparaba la contraseña en el navegador. Ahora no:
+// quien valida es la API, y acá solo guardamos el token y el usuario que nos
+// devuelve.
+//
+// Lo importante para las demás pantallas: las funciones que antes devolvían
+// el resultado al toque ahora son asíncronas. Donde antes iba
+//
+//   const resultado = iniciarSesion(email, password);
+//
+// ahora va
+//
+//   const resultado = await iniciarSesion(email, password);
+//
+// Siguen devolviendo lo mismo: { ok: true, usuario } o { ok: false, error }.
+
+import { createContext, useCallback, useContext, useEffect, useState } from "react";
+
+import { api, borrarToken, guardarToken, obtenerToken } from "../api/cliente";
 import { ROLES } from "../data/options";
-import { useEstadoGuardado } from "../hooks/useEstadoGuardado";
 
 const AuthContext = createContext(null);
-const ROLES_VALIDOS = Object.values(ROLES);
 
-function datosUsuarioValidos(datos) {
-  const nombre = String(datos.nombre ?? "").trim();
-  const apellido = String(datos.apellido ?? "").trim();
-  const email = String(datos.email ?? "")
-    .trim()
-    .toLowerCase();
-  const rol = datos.rol;
-
-  if (!nombre || !apellido || !email || !String(datos.ciudad ?? "").trim()) {
-    return { error: "Completá nombre, apellido, correo y ciudad." };
+// Convierte cualquier error de la API en el { ok: false, error } que ya
+// esperan los formularios.
+async function intentar(accion) {
+  try {
+    return { ok: true, ...(await accion()) };
+  } catch (error) {
+    return { ok: false, error: error.message };
   }
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
-    return { error: "Escribí un correo electrónico válido." };
-  }
-  if (!ROLES_VALIDOS.includes(rol)) {
-    return { error: "Seleccioná un rol válido." };
-  }
-  if (rol === ROLES.REFUGIO) {
-    const refugioId = Number(datos.refugioId);
-    if (!refugios.some((refugio) => refugio.id === refugioId)) {
-      return { error: "Seleccioná un refugio válido para esta cuenta." };
-    }
-  }
-
-  return { nombre, apellido, email, ciudad: String(datos.ciudad).trim(), rol };
 }
 
 export function AuthProvider({ children }) {
-  const [usuarios, setUsuarios] = useEstadoGuardado(
-    "usuarios",
-    usuariosIniciales,
-  );
-  // Guardamos solo el id de quien está logueado, no el usuario entero: si
-  // guardáramos una copia, al editar el perfil quedarían dos versiones
-  // distintas del mismo usuario.
-  const [usuarioActualId, setUsuarioActualId] = useEstadoGuardado(
-    "sesion",
-    null,
-  );
+  const [usuarioActual, setUsuarioActual] = useState(null);
 
-  const usuarioActual =
-    usuarios.find((u) => u.id === usuarioActualId && u.activo) ?? null;
+  // Mientras comprobamos el token guardado no sabemos todavía si hay sesión.
+  // Sin esto, al recargar una página privada se vería un parpadeo de
+  // "necesitás iniciar sesión" antes de que llegue la respuesta.
+  const [cargandoSesion, setCargandoSesion] = useState(true);
 
-  // Si una cuenta queda inactiva o se elimina, invalida también la sesión
-  // guardada en este navegador para que no vuelva a habilitarse al reactivarla.
+  // La lista completa de usuarios es solo para el panel de administración
+  // (endpoint GET /api/usuarios, que hace Juana). Para los demás roles queda
+  // vacía, porque la API no se la entrega.
+  const [usuarios, setUsuarios] = useState([]);
+
+  // Al abrir la aplicación: si hay un token guardado, le preguntamos a la API
+  // de quién es. Si está vencido o la cuenta fue dada de baja, lo tiramos.
   useEffect(() => {
-    if (
-      usuarioActualId !== null &&
-      !usuarios.some((u) => u.id === usuarioActualId && u.activo)
-    ) {
-      setUsuarioActualId(null);
-    }
-  }, [usuarioActualId, usuarios, setUsuarioActualId]);
+    let cancelado = false;
 
-  function buscarPorEmail(email) {
-    const buscado = String(email).trim().toLowerCase();
-    return usuarios.find((u) => u.email.toLowerCase() === buscado) ?? null;
-  }
-
-  // RN01: alta de un usuario. El correo tiene que ser único.
-  // Quien se registra por su cuenta siempre entra como adoptante: las cuentas
-  // de refugio y de administración las crea la administración (RN03).
-  function registrar(datos) {
-    if (buscarPorEmail(datos.email)) {
-      return { ok: false, error: "Ya existe una cuenta con ese correo." };
+    async function recuperarSesion() {
+      if (!obtenerToken()) {
+        if (!cancelado) setCargandoSesion(false);
+        return;
+      }
+      try {
+        const { usuario } = await api.get("/auth/yo");
+        if (!cancelado) setUsuarioActual(usuario);
+      } catch {
+        borrarToken();
+        if (!cancelado) setUsuarioActual(null);
+      } finally {
+        if (!cancelado) setCargandoSesion(false);
+      }
     }
 
-    const nuevo = {
-      id: Math.max(0, ...usuarios.map((u) => u.id)) + 1,
-      nombre: datos.nombre.trim(),
-      apellido: datos.apellido.trim(),
-      email: datos.email.trim(),
-      password: datos.password,
-      ciudad: datos.ciudad,
-      rol: ROLES.ADOPTANTE,
-      activo: true,
-      refugioId: null,
-      preferencias: {
-        especie: "",
-        tamano: "",
-        rangoEdad: "",
-        sexo: "",
-        ciudad: datos.ciudad,
-      },
+    recuperarSesion();
+    return () => {
+      cancelado = true;
     };
+  }, []);
 
-    setUsuarios((actuales) => [...actuales, nuevo]);
-    setUsuarioActualId(nuevo.id);
-    return { ok: true, usuario: nuevo };
-  }
+  const esAdmin = usuarioActual?.rol === ROLES.ADMIN;
 
-  // RN04: un usuario desactivado no puede iniciar sesión.
-  function iniciarSesion(email, password) {
-    const usuario = buscarPorEmail(email);
-
-    // El mismo mensaje para correo inexistente y contraseña equivocada, para
-    // no revelar qué cuentas existen.
-    if (!usuario || usuario.password !== password) {
-      return { ok: false, error: "El correo o la contraseña no coinciden." };
+  // Trae la lista de usuarios. Solo funciona con una cuenta de administración.
+  const refrescarUsuarios = useCallback(async () => {
+    if (!esAdmin) {
+      setUsuarios([]);
+      return [];
     }
-
-    if (!usuario.activo) {
-      return {
-        ok: false,
-        error:
-          "Esta cuenta está desactivada. Escribinos desde la página de contacto para reactivarla.",
-      };
+    try {
+      const lista = await api.get("/usuarios");
+      setUsuarios(lista);
+      return lista;
+    } catch {
+      // Todavía puede no existir el endpoint mientras lo estamos escribiendo.
+      setUsuarios([]);
+      return [];
     }
+  }, [esAdmin]);
 
-    setUsuarioActualId(usuario.id);
-    return { ok: true, usuario };
-  }
+  useEffect(() => {
+    refrescarUsuarios();
+  }, [refrescarUsuarios]);
 
-  function cerrarSesion() {
-    setUsuarioActualId(null);
-  }
-
-  // Actualiza los datos del usuario logueado. Lo usa la pantalla de perfil
-  // para cambiar las preferencias con las que se calcula la compatibilidad.
-  function actualizarPerfil(cambios) {
-    if (!usuarioActual) return;
-    setUsuarios((actuales) =>
-      actuales.map((u) =>
-        u.id === usuarioActual.id ? { ...u, ...cambios } : u,
-      ),
-    );
-  }
-
-  function puedeGestionarUsuarios() {
-    return usuarioActual?.rol === ROLES.ADMIN;
-  }
-
-  function crearUsuario(datos) {
-    if (!puedeGestionarUsuarios()) {
-      return {
-        ok: false,
-        error: "Solo la administración puede gestionar usuarios.",
-      };
-    }
-    const validos = datosUsuarioValidos(datos);
-    if (validos.error) return { ok: false, error: validos.error };
-    if (usuarios.some((u) => u.email.trim().toLowerCase() === validos.email)) {
-      return { ok: false, error: "Ya existe una cuenta con ese correo." };
-    }
-    if (!String(datos.password ?? "").trim()) {
-      return {
-        ok: false,
-        error: "La contraseña es obligatoria para crear una cuenta.",
-      };
-    }
-
-    const nuevo = {
-      id: Math.max(0, ...usuarios.map((u) => u.id)) + 1,
-      ...validos,
-      password: datos.password,
-      activo: datos.activo !== false,
-      refugioId: validos.rol === ROLES.REFUGIO ? Number(datos.refugioId) : null,
-      preferencias:
-        validos.rol === ROLES.ADOPTANTE
-          ? {
-              especie: "",
-              tamano: "",
-              rangoEdad: "",
-              sexo: "",
-              ciudad: validos.ciudad,
-            }
-          : null,
-    };
-    setUsuarios((actuales) => [...actuales, nuevo]);
-    return { ok: true, usuario: nuevo };
-  }
-
-  function actualizarUsuario(id, datos) {
-    if (!puedeGestionarUsuarios()) {
-      return {
-        ok: false,
-        error: "Solo la administración puede gestionar usuarios.",
-      };
-    }
-    const existente = usuarios.find((u) => u.id === Number(id));
-    if (!existente) return { ok: false, error: "No se encontró ese usuario." };
-
-    const validos = datosUsuarioValidos(datos);
-    if (validos.error) return { ok: false, error: validos.error };
-    if (
-      usuarios.some(
-        (u) =>
-          u.id !== existente.id &&
-          u.email.trim().toLowerCase() === validos.email,
-      )
-    ) {
-      return { ok: false, error: "Ya existe una cuenta con ese correo." };
-    }
-    if (
-      existente.id === usuarioActual.id &&
-      validos.rol !== usuarioActual.rol
-    ) {
-      return {
-        ok: false,
-        error: "No podés cambiar el rol de tu propia cuenta.",
-      };
-    }
-    if (existente.id === usuarioActual.id && datos.activo === false) {
-      return { ok: false, error: "No podés desactivar tu propia cuenta." };
-    }
-
-    const actualizado = {
-      ...existente,
-      ...validos,
-      activo: datos.activo !== false,
-      refugioId: validos.rol === ROLES.REFUGIO ? Number(datos.refugioId) : null,
-      preferencias:
-        validos.rol === ROLES.ADOPTANTE
-          ? (existente.preferencias ?? {
-              especie: "",
-              tamano: "",
-              rangoEdad: "",
-              sexo: "",
-              ciudad: validos.ciudad,
-            })
-          : null,
-    };
-    if (String(datos.password ?? "").trim())
-      actualizado.password = datos.password;
-
-    setUsuarios((actuales) =>
-      actuales.map((u) => (u.id === existente.id ? actualizado : u)),
-    );
-    return { ok: true, usuario: actualizado };
-  }
-
-  function eliminarUsuario(id) {
-    if (!puedeGestionarUsuarios()) {
-      return {
-        ok: false,
-        error: "Solo la administración puede gestionar usuarios.",
-      };
-    }
-    const usuarioId = Number(id);
-    if (usuarioId === usuarioActual.id) {
-      return { ok: false, error: "No podés eliminar tu propia cuenta." };
-    }
-    if (!usuarios.some((u) => u.id === usuarioId)) {
-      return { ok: false, error: "No se encontró ese usuario." };
-    }
-    setUsuarios((actuales) => actuales.filter((u) => u.id !== usuarioId));
-    return { ok: true };
-  }
-
-  // RN04: conserva los registros históricos y cambia solo el estado de cuenta.
-  function cambiarEstadoUsuario(id, activo) {
-    if (!puedeGestionarUsuarios()) {
-      return {
-        ok: false,
-        error: "Solo la administración puede gestionar usuarios.",
-      };
-    }
-    const usuarioId = Number(id);
-    if (usuarioId === usuarioActual.id && !activo) {
-      return { ok: false, error: "No podés desactivar tu propia cuenta." };
-    }
-    if (!usuarios.some((u) => u.id === usuarioId)) {
-      return { ok: false, error: "No se encontró ese usuario." };
-    }
-    setUsuarios((actuales) =>
-      actuales.map((u) =>
-        u.id === usuarioId ? { ...u, activo: Boolean(activo) } : u,
-      ),
-    );
-    return { ok: true };
-  }
-
-  function cambiarRolUsuario(id, rol, refugioId = null) {
-    const usuario = usuarios.find((u) => u.id === Number(id));
-    if (!usuario) return { ok: false, error: "No se encontró ese usuario." };
-    return actualizarUsuario(usuario.id, {
-      ...usuario,
-      rol,
-      refugioId,
-      activo: usuario.activo,
+  // RN01: alta de usuario. Quien se registra solo entra siempre como
+  // adoptante; eso lo decide la API, no esta pantalla.
+  async function registrar(datos) {
+    return intentar(async () => {
+      const { token, usuario } = await api.post("/auth/registro", datos);
+      guardarToken(token);
+      setUsuarioActual(usuario);
+      return { usuario };
     });
   }
 
-  // Solo para la maqueta: permite cambiar de usuario desde el menú para ver
-  // cómo se ve la aplicación con cada rol, sin tener que hacer login.
-  function cambiarUsuarioDemo(id) {
-    setUsuarioActualId(id === null ? null : Number(id));
+  // RN04: la API rechaza las cuentas desactivadas y devuelve el motivo.
+  async function iniciarSesion(email, password) {
+    return intentar(async () => {
+      const { token, usuario } = await api.post("/auth/login", {
+        email,
+        password,
+      });
+      guardarToken(token);
+      setUsuarioActual(usuario);
+      return { usuario };
+    });
+  }
+
+  function cerrarSesion() {
+    borrarToken();
+    setUsuarioActual(null);
+    setUsuarios([]);
+  }
+
+  // RN06: el usuario edita sus propios datos. Lo usa la pantalla de perfil
+  // para cambiar las preferencias de compatibilidad.
+  async function actualizarPerfil(cambios) {
+    return intentar(async () => {
+      const { usuario } = await api.put("/auth/perfil", cambios);
+      setUsuarioActual(usuario);
+      return { usuario };
+    });
+  }
+
+  // ---------------------------------------------------------------------
+  // Gestión de usuarios (panel de administración)
+  //
+  // JUANA: estas cuatro funciones ya llaman a los endpoints del contrato, así
+  // que en cuanto tengas /api/usuarios andando las pantallas de admin
+  // funcionan sin tocar este archivo. Si al final cambiás alguna ruta,
+  // avisame y la corrijo acá.
+  // ---------------------------------------------------------------------
+
+  async function crearUsuario(datos) {
+    const resultado = await intentar(async () => ({
+      usuario: await api.post("/usuarios", datos),
+    }));
+    if (resultado.ok) await refrescarUsuarios();
+    return resultado;
+  }
+
+  async function actualizarUsuario(id, datos) {
+    const resultado = await intentar(async () => ({
+      usuario: await api.put(`/usuarios/${id}`, datos),
+    }));
+    if (resultado.ok) await refrescarUsuarios();
+    return resultado;
+  }
+
+  // El panel ya tenía esta opción, así que sumamos DELETE /usuarios/:id al
+  // contrato. Lo normal es desactivar (RN04) y no borrar, para no perder el
+  // historial de solicitudes.
+  async function eliminarUsuario(id) {
+    const resultado = await intentar(async () => {
+      await api.borrar(`/usuarios/${id}`);
+      return {};
+    });
+    if (resultado.ok) await refrescarUsuarios();
+    return resultado;
+  }
+
+  // RN04: desactiva la cuenta en vez de borrarla.
+  async function cambiarEstadoUsuario(id, activo) {
+    const resultado = await intentar(async () => ({
+      usuario: await api.patch(`/usuarios/${id}/estado`, { activo }),
+    }));
+    if (resultado.ok) await refrescarUsuarios();
+    return resultado;
+  }
+
+  async function cambiarRolUsuario(id, rol, refugioId = null) {
+    const resultado = await intentar(async () => ({
+      usuario: await api.patch(`/usuarios/${id}/rol`, { rol, refugioId }),
+    }));
+    if (resultado.ok) await refrescarUsuarios();
+    return resultado;
   }
 
   const valor = {
     usuarios,
-    setUsuarios,
+    refrescarUsuarios,
     usuarioActual,
+    cargandoSesion,
     estaAutenticado: Boolean(usuarioActual),
     esAdoptante: usuarioActual?.rol === ROLES.ADOPTANTE,
     esRefugio: usuarioActual?.rol === ROLES.REFUGIO,
-    esAdmin: usuarioActual?.rol === ROLES.ADMIN,
-    buscarPorEmail,
+    esAdmin,
     registrar,
     iniciarSesion,
     cerrarSesion,
@@ -314,7 +208,6 @@ export function AuthProvider({ children }) {
     eliminarUsuario,
     cambiarEstadoUsuario,
     cambiarRolUsuario,
-    cambiarUsuarioDemo,
   };
 
   return <AuthContext.Provider value={valor}>{children}</AuthContext.Provider>;

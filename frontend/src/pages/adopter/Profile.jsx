@@ -21,15 +21,26 @@ export default function Profile() {
     },
   );
   const [guardado, setGuardado] = useState(false);
+  const [error, setError] = useState('');
+  const [guardando, setGuardando] = useState(false);
 
   function cambiar(campo, valor) {
     setPreferencias((actual) => ({ ...actual, [campo]: valor }));
     setGuardado(false);
+    setError('');
   }
 
-  function guardar(evento) {
+  async function guardar(evento) {
     evento.preventDefault();
-    actualizarPerfil({ preferencias });
+
+    setGuardando(true);
+    const resultado = await actualizarPerfil({ preferencias });
+    setGuardando(false);
+
+    if (!resultado.ok) {
+      setError(resultado.error);
+      return;
+    }
     setGuardado(true);
   }
 
@@ -71,6 +82,12 @@ export default function Profile() {
                 compatibilidad que ves en cada mascota. Dejá en blanco lo que
                 te dé igual.
               </p>
+
+              {error && (
+                <Alert variant="danger" onClose={() => setError('')} dismissible>
+                  {error}
+                </Alert>
+              )}
 
               {guardado && (
                 <Alert
@@ -171,8 +188,8 @@ export default function Profile() {
                   </Col>
 
                   <Col xs={12}>
-                    <Button type="submit" variant="primary">
-                      Guardar preferencias
+                    <Button type="submit" variant="primary" disabled={guardando}>
+                      {guardando ? 'Guardando...' : 'Guardar preferencias'}
                     </Button>
                   </Col>
                 </Row>

@@ -1,11 +1,24 @@
-import { Alert, Button, Container } from 'react-bootstrap';
+import { Alert, Button, Container, Spinner } from 'react-bootstrap';
 import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 
 // Deja pasar solo a los roles indicados (RN02 y RN03).
 export default function RutaProtegida({ roles, children }) {
-  const { usuarioActual } = useAuth();
+  const { usuarioActual, cargandoSesion } = useAuth();
   const ubicacion = useLocation();
+
+  // Al recargar la página le preguntamos a la API de quién es el token
+  // guardado. Hasta que conteste todavía no sabemos si hay sesión: si
+  // mostráramos el cartel de "iniciá sesión" ahora, aparecería un parpadeo
+  // en cada recarga de una pantalla privada.
+  if (cargandoSesion) {
+    return (
+      <Container className="py-5 text-center">
+        <Spinner animation="border" role="status" variant="primary" />
+        <p className="text-body-secondary mt-3 mb-0">Cargando tu sesión...</p>
+      </Container>
+    );
+  }
 
   if (!usuarioActual) {
     return (
