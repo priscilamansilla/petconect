@@ -9,8 +9,8 @@
 import { Router } from 'express';
 
 import authRoutes from '../modules/auth/auth.routes.js';
-// import mascotasRoutes from '../modules/mascotas/mascotas.routes.js';      // Anto
-// import solicitudesRoutes from '../modules/solicitudes/solicitudes.routes.js'; // Anto
+import mascotasRoutes from '../modules/mascotas/mascotas.routes.js';      // Anto
+import solicitudesRoutes from '../modules/solicitudes/solicitudes.routes.js'; // Anto
 // import usuariosRoutes from '../modules/usuarios/usuarios.routes.js';      // Juana
 // import refugiosRoutes from '../modules/refugios/refugios.routes.js';      // Juana
 // import favoritosRoutes from '../modules/favoritos/favoritos.routes.js';   // Juana
@@ -27,8 +27,8 @@ router.get('/', (req, res) => {
 });
 
 router.use('/auth', authRoutes);
-// router.use('/mascotas', mascotasRoutes);        // Anto
-// router.use('/solicitudes', solicitudesRoutes);  // Anto
+router.use('/mascotas', mascotasRoutes);        // Anto
+router.use('/solicitudes', solicitudesRoutes);  // Anto
 // router.use('/usuarios', usuariosRoutes);        // Juana
 // router.use('/refugios', refugiosRoutes);        // Juana
 // router.use('/favoritos', favoritosRoutes);      // Juana
