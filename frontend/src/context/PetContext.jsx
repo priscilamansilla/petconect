@@ -1,10 +1,9 @@
 import { createContext, useContext, useEffect, useState } from 'react';
-import { api, ErrorApi } from '../api/cliente';
+import { api, comoConsulta, ErrorApi } from '../api/cliente';
 import {
   CIUDADES,
   ESPECIES,
   ESTADOS_MASCOTA,
-  RANGOS_EDAD,
   ROLES,
   SEXOS,
   TAMANOS,
@@ -155,31 +154,21 @@ export function PetProvider({ children }) {
     return mascotas.filter((m) => m.refugioId === Number(refugioId));
   }
 
-  // RN17: los filtros seleccionados se aplican todos juntos.
-  function filtrar(filtros) {
-    return mascotas.filter((mascota) => {
-      if (filtros.especie && mascota.especie !== filtros.especie) return false;
-      if (filtros.tamano && mascota.tamano !== filtros.tamano) return false;
-      if (filtros.sexo && mascota.sexo !== filtros.sexo) return false;
-      if (filtros.ciudad && mascota.ciudad !== filtros.ciudad) return false;
-      if (filtros.estado && mascota.estado !== filtros.estado) return false;
-
-      if (filtros.rangoEdad) {
-        const rango = RANGOS_EDAD.find((r) => r.id === filtros.rangoEdad);
-        if (rango && (mascota.edad < rango.min || mascota.edad >= rango.max))
-          return false;
-      }
-
-      if (filtros.texto) {
-        const texto = filtros.texto.toLowerCase();
-        const coincide =
-          mascota.nombre.toLowerCase().includes(texto) ||
-          mascota.descripcion.toLowerCase().includes(texto);
-        if (!coincide) return false;
-      }
-
-      return true;
-    });
+  // RN17: la búsqueda del catálogo la resuelve el servidor. Los filtros se le
+  // mandan como parámetros de consulta (/api/mascotas?especie=Perro&...) y
+  // devuelve solo las que coinciden con todos a la vez.
+  //
+  // Antes esto filtraba acá, sobre la lista que ya estaba cargada. Se pasó al
+  // servidor para que la información que se muestra venga siempre de la API, y
+  // para que el catálogo no dependa de haber traído antes todas las mascotas.
+  //
+  // Devuelve { ok: true, mascotas } o { ok: false, error }, igual que el resto
+  // de las funciones del contexto.
+  async function buscarMascotas(filtros = {}) {
+    return ejecutar(async () => ({
+      ok: true,
+      mascotas: await api.get(`/mascotas${comoConsulta(filtros)}`),
+    }));
   }
 
   // RN02, RN03 y RN21: la gestión de refugios es solo del administrador.
@@ -393,7 +382,7 @@ export function PetProvider({ children }) {
     obtenerMascota,
     obtenerRefugio,
     mascotasDeRefugio,
-    filtrar,
+    buscarMascotas,
     publicarMascota,
     publicarMascotaAdmin,
     editarMascota,

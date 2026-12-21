@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react';
-import { Container } from 'react-bootstrap';
+import { useEffect, useRef, useState } from 'react';
+import { Alert, Container, Spinner } from 'react-bootstrap';
 import PetFilters from '../../components/pets/PetFilters';
 import PetGrid from '../../components/pets/PetGrid';
 import { usePets } from '../../context/PetContext';
@@ -14,16 +14,51 @@ const SIN_FILTROS = {
   estado: '',
 };
 
-export default function Pets() {
-  const { filtrar, mascotas } = usePets();
-  const [filtros, setFiltros] = useState(SIN_FILTROS);
+// Cuánto se espera antes de consultar al servidor. Sirve sobre todo para el
+// buscador por texto: sin esto se mandaría una petición por cada tecla.
+const ESPERA_MS = 250;
 
-  // Los filtros se aplican todos juntos (RN17).
-  const resultados = useMemo(
-    () => filtrar(filtros),
+export default function Pets() {
+  const { buscarMascotas } = usePets();
+
+  const [filtros, setFiltros] = useState(SIN_FILTROS);
+  const [resultados, setResultados] = useState([]);
+  const [buscando, setBuscando] = useState(true);
+  const [error, setError] = useState('');
+  const [huboPrimeraCarga, setHuboPrimeraCarga] = useState(false);
+
+  // Número de la última búsqueda pedida. Si una respuesta llega tarde y
+  // mientras tanto salió otra, se descarta: si no, un filtro viejo podría
+  // pisar el resultado del nuevo.
+  const ultimoPedido = useRef(0);
+
+  // RN17: los filtros se aplican todos juntos, y los aplica el servidor.
+  useEffect(() => {
+    const temporizador = setTimeout(async () => {
+      const mio = ultimoPedido.current + 1;
+      ultimoPedido.current = mio;
+      setBuscando(true);
+
+      const resultado = await buscarMascotas(filtros);
+      if (mio !== ultimoPedido.current) return;
+
+      if (resultado.ok) {
+        setResultados(resultado.mascotas);
+        setError('');
+      } else {
+        setResultados([]);
+        setError(resultado.error);
+      }
+      setBuscando(false);
+      setHuboPrimeraCarga(true);
+    }, ESPERA_MS);
+
+    return () => clearTimeout(temporizador);
+    // Solo depende de los filtros. No hace falta escuchar la lista general de
+    // mascotas: esta pantalla se vuelve a montar cada vez que se entra, así
+    // que al volver desde otra sección ya consulta de nuevo.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [filtros, mascotas],
-  );
+  }, [filtros]);
 
   return (
     <Container className="py-5">
@@ -40,10 +75,26 @@ export default function Pets() {
         resultados={resultados.length}
       />
 
-      <PetGrid
-        mascotas={resultados}
-        vacio="No encontramos mascotas con esos filtros. Probá quitando alguno."
-      />
+      {error && (
+        <Alert variant="danger" className="mt-3">
+          {error}
+        </Alert>
+      )}
+
+      {!huboPrimeraCarga && buscando ? (
+        <div className="text-center py-5">
+          <Spinner animation="border" role="status" variant="success">
+            <span className="visually-hidden">Buscando mascotas...</span>
+          </Spinner>
+        </div>
+      ) : (
+        !error && (
+          <PetGrid
+            mascotas={resultados}
+            vacio="No encontramos mascotas con esos filtros. Probá quitando alguno."
+          />
+        )
+      )}
     </Container>
   );
 }
