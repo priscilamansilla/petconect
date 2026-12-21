@@ -1,10 +1,10 @@
-import { Container } from 'react-bootstrap';
+import { Alert, Container, Spinner } from 'react-bootstrap';
 import PetGrid from '../../components/pets/PetGrid';
 import { useFavorites } from '../../context/FavoritesContext';
 import { usePets } from '../../context/PetContext';
 
 export default function Favorites() {
-  const { favoritosDelUsuario } = useFavorites();
+  const { favoritosDelUsuario, cargando, errorFavoritos } = useFavorites();
   const { mascotas } = usePets();
 
   const ids = favoritosDelUsuario();
@@ -17,10 +17,11 @@ export default function Favorites() {
         Las mascotas que guardaste para mirar más tranquila.
       </p>
 
-      <PetGrid
+      {errorFavoritos && <Alert variant="danger">{errorFavoritos}</Alert>}
+      {cargando ? <Spinner animation="border" aria-label="Cargando favoritos" /> : <PetGrid
         mascotas={guardadas}
         vacio="Todavía no guardaste ninguna mascota. Tocá el corazón en cualquier tarjeta para agregarla acá."
-      />
+      />}
     </Container>
   );
 }

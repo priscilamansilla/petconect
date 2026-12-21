@@ -20,19 +20,20 @@ async function leerRefugios() {
   return refugios;
 }
 
-function datosRefugio(datos) {
+function datosRefugio(datos, requiereResponsable = true) {
   const nombre = String(datos?.nombre ?? '').trim();
+  const responsable = String(datos?.responsable ?? '').trim();
   const email = String(datos?.email ?? '').trim().toLowerCase();
   const telefono = String(datos?.telefono ?? '').trim();
   const ciudad = String(datos?.ciudad ?? '').trim();
   const descripcion = String(datos?.descripcion ?? '').trim();
-  if (!nombre || !email || !ciudad) {
-    throw errorDatos(400, 'Completá nombre, correo y ciudad.');
+  if (!nombre || (requiereResponsable && !responsable) || !email || !telefono || !ciudad || !descripcion) {
+    throw errorDatos(400, 'Completá nombre, responsable, correo, teléfono, ciudad y descripción.');
   }
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     throw errorDatos(400, 'El correo electrónico no es válido.');
   }
-  return { nombre, email, telefono, ciudad, descripcion };
+  return { nombre, responsable, email, telefono, ciudad, descripcion };
 }
 
 function guardarCambio(operacion) {
@@ -58,7 +59,7 @@ export function crearRefugio(datos) {
       throw errorDatos(409, 'Ya existe un refugio con ese correo.');
     }
     const id = Math.max(0, ...refugios.map((r) => Number(r.id) || 0)) + 1;
-    const refugio = { id, ...perfil, activo: true };
+    const refugio = { id, ...perfil, activo: datos?.activo !== false };
     refugios.push(refugio);
     return refugio;
   });
@@ -68,11 +69,12 @@ export function editarRefugio(id, datos) {
   return guardarCambio((refugios) => {
     const refugio = refugios.find((r) => String(r.id) === String(id));
     if (!refugio) throw errorDatos(404, 'Refugio no encontrado.');
-    const perfil = datosRefugio(datos);
+    const perfil = datosRefugio(datos, Boolean(refugio.responsable || datos?.responsable));
     if (refugios.some((r) => r !== refugio && String(r.email).toLowerCase() === perfil.email)) {
       throw errorDatos(409, 'Ya existe un refugio con ese correo.');
     }
     Object.assign(refugio, perfil);
+    if (typeof datos?.activo === 'boolean') refugio.activo = datos.activo;
     return refugio;
   });
 }

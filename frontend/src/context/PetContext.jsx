@@ -1,6 +1,5 @@
 import { createContext, useContext, useEffect, useState } from 'react';
 import { api, ErrorApi } from '../api/cliente';
-import { refugios as refugiosIniciales } from '../data/shelters';
 import {
   CIUDADES,
   ESPECIES,
@@ -10,7 +9,6 @@ import {
   SEXOS,
   TAMANOS,
 } from '../data/options';
-import { useEstadoGuardado } from '../hooks/useEstadoGuardado';
 import { validarMascota } from '../utils/reglas';
 import { useAuth } from './AuthContext';
 
@@ -83,15 +81,28 @@ function validarDatosRefugio(datos) {
 export function PetProvider({ children }) {
   const { usuarioActual } = useAuth();
 
-  // Las mascotas vienen de la API. Los refugios siguen locales hasta que
-  // Juana los migre.
+  // Las mascotas y los refugios se obtienen de la API.
   const [mascotas, setMascotas] = useState([]);
   const [cargando, setCargando] = useState(true);
   const [errorCarga, setErrorCarga] = useState('');
-  const [refugios, setRefugios] = useEstadoGuardado(
-    'refugios',
-    refugiosIniciales,
-  );
+  const [refugios, setRefugios] = useState([]);
+  const [errorRefugios, setErrorRefugios] = useState('');
+
+  useEffect(() => {
+    let vigente = true;
+    api.get('/refugios').then(
+      (lista) => {
+        if (vigente) {
+          setRefugios(lista);
+          setErrorRefugios('');
+        }
+      },
+      (error) => {
+        if (vigente) setErrorRefugios(mensajeDe(error));
+      },
+    );
+    return () => { vigente = false; };
+  }, []);
 
   // Pide la lista completa al servidor. Se usa al abrir la página, cuando
   // cambia la sesión y cuando una solicitud modifica el estado de una mascota.
@@ -301,10 +312,10 @@ export function PetProvider({ children }) {
     });
   }
 
-  // ---- Refugios (Juana): siguen locales hasta que los migre ----
+  // ---- Refugios ----
 
   // RN21 y RN23: crea refugios con correo único y datos validados.
-  function crearRefugioAdmin(datos) {
+  async function crearRefugioAdmin(datos) {
     if (!puedeAdministrarCatalogos()) {
       return { ok: false, error: 'Solo la administración puede gestionar refugios.' };
     }
@@ -313,17 +324,15 @@ export function PetProvider({ children }) {
     if (refugios.some((r) => r.email.trim().toLowerCase() === valido.email)) {
       return { ok: false, error: 'Ya existe un refugio con ese correo.' };
     }
-    const nuevo = {
-      id: Math.max(0, ...refugios.map((r) => r.id)) + 1,
-      ...valido,
-      activo: datos.activo !== false,
-    };
-    setRefugios((actuales) => [...actuales, nuevo]);
-    return { ok: true, refugio: nuevo };
+    return ejecutar(async () => {
+      const nuevo = await api.post('/refugios', { ...valido, activo: datos.activo !== false });
+      setRefugios((actuales) => [...actuales, nuevo]);
+      return { ok: true, refugio: nuevo };
+    });
   }
 
   // RN21 y RN23: modifica la información conservando el estado actual y evitando correos duplicados.
-  function actualizarRefugioAdmin(id, datos) {
+  async function actualizarRefugioAdmin(id, datos) {
     if (!puedeAdministrarCatalogos()) {
       return { ok: false, error: 'Solo la administración puede gestionar refugios.' };
     }
@@ -334,19 +343,20 @@ export function PetProvider({ children }) {
     if (refugios.some((r) => r.id !== existente.id && r.email.trim().toLowerCase() === valido.email)) {
       return { ok: false, error: 'Ya existe un refugio con ese correo.' };
     }
-    const actualizado = {
-      ...existente,
-      ...valido,
-      activo: datos.activo === undefined ? existente.activo : Boolean(datos.activo),
-    };
-    setRefugios((actuales) =>
-      actuales.map((r) => (r.id === existente.id ? actualizado : r)),
-    );
-    return { ok: true, refugio: actualizado };
+    return ejecutar(async () => {
+      const actualizado = await api.put(`/refugios/${existente.id}`, {
+        ...valido,
+        activo: datos.activo === undefined ? existente.activo : Boolean(datos.activo),
+      });
+      setRefugios((actuales) =>
+        actuales.map((r) => (r.id === existente.id ? actualizado : r)),
+      );
+      return { ok: true, refugio: actualizado };
+    });
   }
 
   // RN21 y RN24: actualiza el estado administrativo del refugio conservando sus registros asociados.
-  function cambiarEstadoRefugioAdmin(id, activo) {
+  async function cambiarEstadoRefugioAdmin(id, activo) {
     if (!puedeAdministrarCatalogos()) {
       return { ok: false, error: 'Solo la administración puede gestionar refugios.' };
     }
@@ -354,10 +364,17 @@ export function PetProvider({ children }) {
     if (!refugios.some((r) => r.id === refugioId)) {
       return { ok: false, error: 'No encontramos ese refugio.' };
     }
-    setRefugios((actuales) =>
-      actuales.map((r) => (r.id === refugioId ? { ...r, activo: Boolean(activo) } : r)),
-    );
-    return { ok: true };
+    const refugio = refugios.find((r) => r.id === refugioId);
+    return ejecutar(async () => {
+      const actualizado = await api.put(`/refugios/${refugioId}`, {
+        ...refugio,
+        activo: Boolean(activo),
+      });
+      setRefugios((actuales) =>
+        actuales.map((r) => (r.id === refugioId ? actualizado : r)),
+      );
+      return { ok: true, refugio: actualizado };
+    });
   }
 
   const valor = {
@@ -367,6 +384,7 @@ export function PetProvider({ children }) {
     errorCarga,
     recargar,
     refugios,
+    errorRefugios,
     disponibles: mascotas.filter(
       (m) => m.estado === ESTADOS_MASCOTA.DISPONIBLE,
     ),
