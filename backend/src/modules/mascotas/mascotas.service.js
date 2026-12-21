@@ -213,7 +213,11 @@ export function editar(usuario, id, datos) {
     ...limpiar(datos),
     refugioId,
     estado,
-    foto: FOTO_POR_ESPECIE[datos.especie] && esAdmin ? FOTO_POR_ESPECIE[datos.especie] : mascota.foto,
+    // La foto se conserva siempre. Antes se reemplazaba por la ilustración
+    // genérica de la especie cuando editaba el administrador, y eso le borraba
+    // la foto propia a cualquier mascota del catálogo (a Pupy le quedaba la de
+    // Max). La foto solo se asigna al publicar, en crear().
+    foto: mascota.foto,
   });
 }
 
