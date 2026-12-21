@@ -37,6 +37,7 @@ const FORMULARIO_INICIAL = {
 export default function AdminShelters() {
   const {
     refugios,
+    errorRefugios,
     mascotas,
     crearRefugioAdmin,
     actualizarRefugioAdmin,
@@ -89,7 +90,7 @@ export default function AdminShelters() {
     setRefugioEditado(refugio);
     setFormulario({
       nombre: refugio.nombre ?? "",
-      responsable: responsableDe(refugio),
+      responsable: refugio.responsable ?? "",
       email: refugio.email ?? "",
       telefono: refugio.telefono ?? "",
       ciudad: refugio.ciudad ?? "",
@@ -141,13 +142,13 @@ export default function AdminShelters() {
     return Object.keys(nuevos).length === 0;
   }
 
-  // RN21 y RN23: registra o actualiza refugios usando la persistencia local compartida.
-  function guardar(evento) {
+  // RN21 y RN23: registra o actualiza refugios en la API.
+  async function guardar(evento) {
     evento.preventDefault();
     if (!validar()) return;
     const resultado = refugioEditado
-      ? actualizarRefugioAdmin(refugioEditado.id, formulario)
-      : crearRefugioAdmin(formulario);
+      ? await actualizarRefugioAdmin(refugioEditado.id, formulario)
+      : await crearRefugioAdmin(formulario);
     if (!resultado.ok) {
       setMensaje({ tipo: "danger", texto: resultado.error });
       return;
@@ -162,7 +163,7 @@ export default function AdminShelters() {
   }
 
   // RN21 y RN24: conserva mascotas e historiales y bloquea la baja si quedan registros activos.
-  function cambiarEstado(refugio) {
+  async function cambiarEstado(refugio) {
     const activar = !refugio.activo;
     if (!activar) {
       const mascotasActivas = mascotas.filter(
@@ -200,7 +201,7 @@ export default function AdminShelters() {
       )
     )
       return;
-    const resultado = cambiarEstadoRefugioAdmin(refugio.id, activar);
+    const resultado = await cambiarEstadoRefugioAdmin(refugio.id, activar);
     setMensaje(
       resultado.ok
         ? {
@@ -233,6 +234,7 @@ export default function AdminShelters() {
         </div>
         <Button onClick={abrirAlta}>Registrar refugio</Button>
       </div>
+      {errorRefugios && <Alert variant="danger">{errorRefugios}</Alert>}
       {mensaje && (
         <Alert
           variant={mensaje.tipo}
