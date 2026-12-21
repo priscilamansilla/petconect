@@ -66,8 +66,10 @@ function validarDatosRefugio(datos) {
   const ciudad = String(datos.ciudad ?? '').trim();
   const descripcion = String(datos.descripcion ?? '').trim();
 
-  if (!nombre || !responsable || !email || !telefono || !ciudad || !descripcion) {
-    return { error: 'Completá nombre, responsable, correo, teléfono, ubicación y descripción.' };
+  // El responsable es opcional: los refugios no lo guardan y la pantalla de
+  // administración lo deduce de la cuenta asociada al refugio.
+  if (!nombre || !email || !telefono || !ciudad || !descripcion) {
+    return { error: 'Completá nombre, correo, teléfono, ubicación y descripción.' };
   }
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
     return { error: 'Escribí un correo electrónico válido.' };

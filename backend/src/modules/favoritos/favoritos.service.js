@@ -1,77 +1,63 @@
-import { readFile, writeFile } from 'node:fs/promises';
+// Responsable: Juana Romero
+//
+// Favoritos de cada adoptante (RN18). Un favorito es simplemente el par
+// { usuarioId, mascotaId }: no tiene id propio porque la combinación de los
+// dos ya es única.
+//
+// El usuarioId NUNCA llega en la petición: sale del token. Si viniera del
+// cuerpo o de la URL, cualquiera podría leer o modificar los favoritos de
+// otra persona cambiando un número.
 
-const archivo = new URL('../../data/favoritos.json', import.meta.url);
-const archivoMascotas = new URL('../../data/mascotas.json', import.meta.url);
-let escritura = Promise.resolve();
+import { datosInvalidos, noEncontrado } from '../../utils/errores.js';
+import { escribir, leer } from '../../utils/storage.js';
 
-function errorDatos(status, mensaje) {
-  return Object.assign(new Error(mensaje), { status });
-}
-
-function idValido(valor) {
+// Los ids llegan como texto en la URL, así que se normalizan a número antes
+// de comparar. Si no es un número válido, es un pedido mal formado.
+function idValido(valor, nombre) {
   const id = Number(valor);
   if (!Number.isSafeInteger(id) || id <= 0) {
-    throw errorDatos(400, 'El identificador no es válido.');
+    throw datosInvalidos(`El identificador de ${nombre} no es válido`);
   }
   return id;
 }
 
-async function leerLista(ruta) {
-  let contenido;
-  try {
-    contenido = await readFile(ruta, 'utf8');
-  } catch (error) {
-    if (error.code === 'ENOENT') return [];
-    throw error;
-  }
-  const lista = contenido.trim() ? JSON.parse(contenido) : [];
-  if (!Array.isArray(lista)) throw new Error('El archivo no contiene una lista.');
-  return lista;
+function existeMascota(mascotaId) {
+  return leer('mascotas').some((m) => Number(m.id) === mascotaId);
 }
 
-function guardarCambio(operacion) {
-  const resultado = escritura.then(async () => {
-    const favoritos = await leerLista(archivo);
-    const respuesta = await operacion(favoritos);
-    await writeFile(archivo, JSON.stringify(favoritos, null, 2) + '\n', 'utf8');
-    return respuesta;
-  });
-  escritura = resultado.catch(() => {});
-  return resultado;
+export function listar(usuarioId) {
+  return leer('favoritos').filter((f) => Number(f.usuarioId) === Number(usuarioId));
 }
 
-export async function listarFavoritos(usuarioId) {
-  const id = idValido(usuarioId);
-  await escritura;
-  const favoritos = await leerLista(archivo);
-  return favoritos.filter((f) => Number(f.usuarioId) === id);
+export function agregar(usuarioId, mascotaIdCrudo) {
+  const mascotaId = idValido(mascotaIdCrudo, 'la mascota');
+  if (!existeMascota(mascotaId)) throw noEncontrado('No encontramos esa mascota');
+
+  const favoritos = leer('favoritos');
+  const yaEsta = favoritos.some(
+    (f) => Number(f.usuarioId) === Number(usuarioId) && Number(f.mascotaId) === mascotaId,
+  );
+  if (yaEsta) throw datosInvalidos('Esa mascota ya está en tus favoritos');
+
+  const favorito = { usuarioId: Number(usuarioId), mascotaId };
+  escribir('favoritos', [...favoritos, favorito]);
+  return favorito;
 }
 
-export function agregarFavorito(usuarioId, mascotaId) {
-  return guardarCambio(async (favoritos) => {
-    const usuario = idValido(usuarioId);
-    const mascota = idValido(mascotaId);
-    const mascotas = await leerLista(archivoMascotas);
-    if (!mascotas.some((m) => Number(m.id) === mascota)) {
-      throw errorDatos(404, 'Mascota no encontrada.');
-    }
-    if (favoritos.some((f) => Number(f.usuarioId) === usuario && Number(f.mascotaId) === mascota)) {
-      throw errorDatos(409, 'La mascota ya está en favoritos.');
-    }
-    const favorito = { usuarioId: usuario, mascotaId: mascota };
-    favoritos.push(favorito);
-    return favorito;
-  });
-}
+export function quitar(usuarioId, mascotaIdCrudo) {
+  const mascotaId = idValido(mascotaIdCrudo, 'la mascota');
+  const favoritos = leer('favoritos');
 
-export function quitarFavorito(usuarioId, mascotaId) {
-  return guardarCambio((favoritos) => {
-    const usuario = idValido(usuarioId);
-    const mascota = idValido(mascotaId);
-    const indice = favoritos.findIndex(
-      (f) => Number(f.usuarioId) === usuario && Number(f.mascotaId) === mascota,
-    );
-    if (indice === -1) throw errorDatos(404, 'Favorito no encontrado.');
-    return favoritos.splice(indice, 1)[0];
-  });
+  const favorito = favoritos.find(
+    (f) => Number(f.usuarioId) === Number(usuarioId) && Number(f.mascotaId) === mascotaId,
+  );
+  if (!favorito) throw noEncontrado('Esa mascota no está en tus favoritos');
+
+  escribir(
+    'favoritos',
+    favoritos.filter(
+      (f) => !(Number(f.usuarioId) === Number(usuarioId) && Number(f.mascotaId) === mascotaId),
+    ),
+  );
+  return favorito;
 }

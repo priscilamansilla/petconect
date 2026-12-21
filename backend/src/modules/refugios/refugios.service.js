@@ -1,80 +1,107 @@
-import { readFile, writeFile } from 'node:fs/promises';
+// Responsable: Juana Romero
+//
+// Refugios (RN21, RN23, RN24). Las validaciones y los mensajes son los que
+// escribió Juana; la lectura y la escritura pasaron a utils/storage.js y los
+// errores a utils/errores.js, para que todo el backend funcione igual.
 
-const archivo = new URL('../../data/refugios.json', import.meta.url);
-let escritura = Promise.resolve();
+import { CIUDADES } from '../../config/opciones.js';
+import { datosInvalidos, noEncontrado } from '../../utils/errores.js';
+import { escribir, leer, proximoId } from '../../utils/storage.js';
+import {
+  email as validarEmail,
+  primerError,
+  requerido,
+  unoDe,
+  validarFormulario,
+} from '../../utils/validaciones.js';
 
-function errorDatos(status, mensaje) {
-  return Object.assign(new Error(mensaje), { status });
+function buscar(id) {
+  const refugio = leer('refugios').find((r) => String(r.id) === String(id));
+  if (!refugio) throw noEncontrado('No encontramos ese refugio');
+  return refugio;
 }
 
-async function leerRefugios() {
-  let contenido;
-  try {
-    contenido = await readFile(archivo, 'utf8');
-  } catch (error) {
-    if (error.code === 'ENOENT') return [];
-    throw error;
-  }
-  const refugios = contenido.trim() ? JSON.parse(contenido) : [];
-  if (!Array.isArray(refugios)) throw new Error('El archivo de refugios no contiene una lista.');
-  return refugios;
+// RN21: el correo identifica al refugio, así que no puede repetirse.
+function exigirEmailLibre(correo, idPropio = null) {
+  const buscado = String(correo).trim().toLowerCase();
+  const repetido = leer('refugios').some(
+    (r) => String(r.email).toLowerCase() === buscado && String(r.id) !== String(idPropio),
+  );
+  if (repetido) throw datosInvalidos('Ya existe un refugio con ese correo');
 }
 
-function datosRefugio(datos, requiereResponsable = true) {
-  const nombre = String(datos?.nombre ?? '').trim();
-  const responsable = String(datos?.responsable ?? '').trim();
-  const email = String(datos?.email ?? '').trim().toLowerCase();
-  const telefono = String(datos?.telefono ?? '').trim();
-  const ciudad = String(datos?.ciudad ?? '').trim();
-  const descripcion = String(datos?.descripcion ?? '').trim();
-  if (!nombre || (requiereResponsable && !responsable) || !email || !telefono || !ciudad || !descripcion) {
-    throw errorDatos(400, 'Completá nombre, responsable, correo, teléfono, ciudad y descripción.');
-  }
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-    throw errorDatos(400, 'El correo electrónico no es válido.');
-  }
-  return { nombre, responsable, email, telefono, ciudad, descripcion };
-}
-
-function guardarCambio(operacion) {
-  const resultado = escritura.then(async () => {
-    const refugios = await leerRefugios();
-    const respuesta = operacion(refugios);
-    await writeFile(archivo, JSON.stringify(refugios, null, 2) + '\n', 'utf8');
-    return respuesta;
+// RN23: campos obligatorios y formato del correo.
+function limpiarYValidar(datos) {
+  const errores = validarFormulario({
+    nombre: [() => requerido(datos.nombre, 'El nombre')],
+    // El responsable no es obligatorio: los refugios cargados no lo tienen y
+    // el panel lo deduce de la cuenta de usuario asociada al refugio.
+    email: [
+      () => requerido(datos.email, 'El correo'),
+      () => validarEmail(datos.email, 'El correo'),
+    ],
+    telefono: [() => requerido(datos.telefono, 'El teléfono')],
+    ciudad: [
+      () => requerido(datos.ciudad, 'La ubicación'),
+      () => unoDe(datos.ciudad, CIUDADES, 'La ubicación'),
+    ],
+    descripcion: [() => requerido(datos.descripcion, 'La descripción')],
   });
-  escritura = resultado.catch(() => {});
-  return resultado;
+
+  const mensaje = primerError(errores);
+  if (mensaje) throw datosInvalidos(mensaje);
+
+  return {
+    nombre: String(datos.nombre).trim(),
+    responsable: String(datos.responsable ?? '').trim(),
+    email: String(datos.email).trim(),
+    telefono: String(datos.telefono).trim(),
+    ciudad: datos.ciudad,
+    descripcion: String(datos.descripcion).trim(),
+  };
 }
 
-export async function listarRefugios() {
-  await escritura;
-  return leerRefugios();
+// La lista es pública: el catálogo muestra de qué refugio es cada mascota sin
+// necesidad de iniciar sesión.
+export function listar() {
+  return leer('refugios');
 }
 
-export function crearRefugio(datos) {
-  return guardarCambio((refugios) => {
-    const perfil = datosRefugio(datos);
-    if (refugios.some((r) => String(r.email).toLowerCase() === perfil.email)) {
-      throw errorDatos(409, 'Ya existe un refugio con ese correo.');
-    }
-    const id = Math.max(0, ...refugios.map((r) => Number(r.id) || 0)) + 1;
-    const refugio = { id, ...perfil, activo: datos?.activo !== false };
-    refugios.push(refugio);
-    return refugio;
-  });
+export function obtener(id) {
+  return buscar(id);
 }
 
-export function editarRefugio(id, datos) {
-  return guardarCambio((refugios) => {
-    const refugio = refugios.find((r) => String(r.id) === String(id));
-    if (!refugio) throw errorDatos(404, 'Refugio no encontrado.');
-    const perfil = datosRefugio(datos, Boolean(refugio.responsable || datos?.responsable));
-    if (refugios.some((r) => r !== refugio && String(r.email).toLowerCase() === perfil.email)) {
-      throw errorDatos(409, 'Ya existe un refugio con ese correo.');
-    }
-    Object.assign(refugio, perfil);
-    if (typeof datos?.activo === 'boolean') refugio.activo = datos.activo;
-    return refugio;
-  });
+export function crear(datos) {
+  const limpio = limpiarYValidar(datos);
+  exigirEmailLibre(limpio.email);
+
+  const nuevo = {
+    id: proximoId('refugios'),
+    ...limpio,
+    activo: datos.activo === undefined ? true : Boolean(datos.activo),
+  };
+
+  escribir('refugios', [...leer('refugios'), nuevo]);
+  return nuevo;
+}
+
+// RN24: al desactivar un refugio se conservan sus mascotas y el historial de
+// solicitudes. Lo único que cambia es que deja de poder recibir cuentas nuevas
+// (lo controla el módulo de usuarios al asociar una cuenta a un refugio).
+export function editar(id, datos) {
+  const refugio = buscar(id);
+  const limpio = limpiarYValidar(datos);
+  exigirEmailLibre(limpio.email, refugio.id);
+
+  const actualizado = {
+    ...refugio,
+    ...limpio,
+    activo: datos.activo === undefined ? refugio.activo : Boolean(datos.activo),
+  };
+
+  escribir(
+    'refugios',
+    leer('refugios').map((r) => (r.id === refugio.id ? actualizado : r)),
+  );
+  return actualizado;
 }

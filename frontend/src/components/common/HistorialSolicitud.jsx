@@ -4,14 +4,9 @@ import { fechaEnTexto } from '../../utils/format';
 
 // Historial de cambios de una solicitud (RN22): estado, fecha, usuario
 // responsable y motivo.
+// El nombre de quien hizo cada cambio ya viene resuelto desde la API, en
+// paso.usuarioNombre, así que acá no hace falta buscarlo en ninguna lista.
 export default function HistorialSolicitud({ historial }) {
- 
-
-  function nombreDe(usuarioId) {
-    const usuario = usuarios.find((u) => u.id === usuarioId);
-    return usuario ? `${usuario.nombre} ${usuario.apellido}` : 'Sistema';
-  }
-
   return (
     <ol className="pc-historial list-unstyled mb-0">
       {historial.map((paso, indice) => (

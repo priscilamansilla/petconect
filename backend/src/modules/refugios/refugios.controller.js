@@ -1,31 +1,19 @@
-import * as refugiosService from './refugios.service.js';
+// Responsable: Juana Romero
 
-function responderError(res, error) {
-  return res.status(error.status ?? 500).json({
-    error: error.status ? error.message : 'No se pudo completar la operación.',
-  });
+import * as servicio from './refugios.service.js';
+
+export function listar(req, res) {
+  res.json(servicio.listar());
 }
 
-export async function listarRefugios(req, res) {
-  try {
-    return res.json(await refugiosService.listarRefugios());
-  } catch (error) {
-    return responderError(res, error);
-  }
+export function obtener(req, res) {
+  res.json(servicio.obtener(req.params.id));
 }
 
-export async function crearRefugio(req, res) {
-  try {
-    return res.status(201).json(await refugiosService.crearRefugio(req.body));
-  } catch (error) {
-    return responderError(res, error);
-  }
+export function crear(req, res) {
+  res.status(201).json(servicio.crear(req.body || {}));
 }
 
-export async function editarRefugio(req, res) {
-  try {
-    return res.json(await refugiosService.editarRefugio(req.params.id, req.body));
-  } catch (error) {
-    return responderError(res, error);
-  }
+export function editar(req, res) {
+  res.json(servicio.editar(req.params.id, req.body || {}));
 }

@@ -108,11 +108,15 @@ export default function AdminShelters() {
   }
 
   // RN21 y RN23: valida campos, correo, ubicación y duplicados antes de guardar un refugio.
+  //
+  // "responsable" no está en la lista a propósito: los refugios del sistema no
+  // guardan ese dato, la tabla lo deduce de la cuenta asociada (responsableDe).
+  // Si se exigiera acá, el formulario de edición se trabaría siempre, porque
+  // abre con el campo vacío.
   function validar() {
     const nuevos = {};
     [
       "nombre",
-      "responsable",
       "email",
       "telefono",
       "ciudad",
@@ -400,7 +404,7 @@ export default function AdminShelters() {
               </Col>
               <Col sm={6}>
                 <Form.Group controlId="refugio-responsable">
-                  <Form.Label>Responsable</Form.Label>
+                  <Form.Label>Responsable (opcional)</Form.Label>
                   <Form.Control
                     name="responsable"
                     value={formulario.responsable}

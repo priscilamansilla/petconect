@@ -1,32 +1,19 @@
-import * as favoritosService from './favoritos.service.js';
+// Responsable: Juana Romero
+//
+// OJO: el usuario sale de req.usuario, que es lo que deja el middleware de
+// sesión al validar el token. (Antes acá decía req.user, que no lo define
+// nadie, así que el id siempre llegaba vacío y todas las llamadas fallaban.)
 
-function responderError(res, error) {
-  return res.status(error.status ?? 500).json({
-    error: error.status ? error.message : 'No se pudo completar la operación.',
-  });
+import * as servicio from './favoritos.service.js';
+
+export function listar(req, res) {
+  res.json(servicio.listar(req.usuario.id));
 }
 
-export async function listarFavoritos(req, res) {
-  try {
-    return res.json(await favoritosService.listarFavoritos(req.user?.id));
-  } catch (error) {
-    return responderError(res, error);
-  }
+export function agregar(req, res) {
+  res.status(201).json(servicio.agregar(req.usuario.id, req.params.mascotaId));
 }
 
-export async function agregarFavorito(req, res) {
-  try {
-    const favorito = await favoritosService.agregarFavorito(req.user?.id, req.params.mascotaId);
-    return res.status(201).json(favorito);
-  } catch (error) {
-    return responderError(res, error);
-  }
-}
-
-export async function quitarFavorito(req, res) {
-  try {
-    return res.json(await favoritosService.quitarFavorito(req.user?.id, req.params.mascotaId));
-  } catch (error) {
-    return responderError(res, error);
-  }
+export function quitar(req, res) {
+  res.json(servicio.quitar(req.usuario.id, req.params.mascotaId));
 }
