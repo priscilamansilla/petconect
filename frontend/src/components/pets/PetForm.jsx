@@ -45,7 +45,7 @@ export default function PetForm({ mascota, onGuardar, onCancelar }) {
     setDatos((actual) => ({ ...actual, [campo]: valor }));
   }
 
-  function enviar(evento) {
+   async function enviar(evento) {
     evento.preventDefault();
     const encontrados = validarMascota(datos);
 
@@ -53,7 +53,7 @@ export default function PetForm({ mascota, onGuardar, onCancelar }) {
     setErrorGeneral('');
     if (Object.keys(encontrados).length > 0) return;
 
-    const resultado = onGuardar?.(datos);
+     const resultado = await onGuardar?.(datos);
     if (resultado && !resultado.ok) {
       setErrorGeneral(resultado.error);
       if (resultado.errores) setErrores(resultado.errores);

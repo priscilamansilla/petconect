@@ -1,13 +1,11 @@
-import { useAuth } from '../../context/AuthContext';
+
 import { EstadoSolicitud } from './EstadoBadge';
 import { fechaEnTexto } from '../../utils/format';
 
 // Historial de cambios de una solicitud (RN22): estado, fecha, usuario
 // responsable y motivo.
 export default function HistorialSolicitud({ historial }) {
-  // Los usuarios se leen del contexto (no de data/users) para que aparezcan
-  // también las personas que se registraron después.
-  const { usuarios } = useAuth();
+ 
 
   function nombreDe(usuarioId) {
     const usuario = usuarios.find((u) => u.id === usuarioId);
@@ -22,7 +20,7 @@ export default function HistorialSolicitud({ historial }) {
             <EstadoSolicitud estado={paso.estado} />
             <span className="small text-body-secondary">
               {fechaEnTexto(paso.fecha)} ·{' '}
-              {nombreDe(paso.usuarioId)}
+                {paso.usuarioNombre ?? 'Sistema'}
             </span>
           </div>
           <p className="small mb-0">{paso.motivo}</p>

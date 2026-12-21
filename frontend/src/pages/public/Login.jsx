@@ -16,13 +16,16 @@ export default function Login() {
   const [datos, setDatos] = useState({ email: '', password: '' });
   const [errores, setErrores] = useState({});
   const [errorGeneral, setErrorGeneral] = useState('');
+  // Mientras la API responde, el botón se bloquea para no mandar el
+  // formulario dos veces.
+  const [enviando, setEnviando] = useState(false);
 
   function cambiar(campo, valor) {
     setDatos((actual) => ({ ...actual, [campo]: valor }));
     setErrorGeneral('');
   }
 
-  function enviar(evento) {
+  async function enviar(evento) {
     evento.preventDefault();
 
     // Primero el formato (RN23), después las credenciales.
@@ -33,7 +36,11 @@ export default function Login() {
     setErrores(encontrados);
     if (Object.keys(encontrados).length > 0) return;
 
-    const resultado = iniciarSesion(datos.email, datos.password);
+    // Quien comprueba el email y la contraseña es la API: acá no hay ninguna
+    // contraseña con la que comparar.
+    setEnviando(true);
+    const resultado = await iniciarSesion(datos.email, datos.password);
+    setEnviando(false);
 
     if (!resultado.ok) {
       setErrorGeneral(resultado.error);
@@ -97,8 +104,13 @@ export default function Login() {
                   </Form.Control.Feedback>
                 </Form.Group>
 
-                <Button type="submit" variant="primary" className="w-100">
-                  Entrar
+                <Button
+                  type="submit"
+                  variant="primary"
+                  className="w-100"
+                  disabled={enviando}
+                >
+                  {enviando ? 'Entrando...' : 'Entrar'}
                 </Button>
               </Form>
 

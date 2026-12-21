@@ -1,0 +1,122 @@
+[
+  {
+    "id": 1,
+    "nombre": "Laura",
+    "apellido": "Giménez",
+    "email": "admin@petconect.com",
+    "ciudad": "CABA",
+    "rol": "administrador",
+    "activo": true,
+    "refugioId": null,
+    "preferencias": null,
+    "password": "$2a$10$wtPeLKHEbSpPD32OQ9yjFOmgI2fpUj22.vNvvmewMUZRpJjJX.5qa"
+  },
+  {
+    "id": 2,
+    "nombre": "Marcela",
+    "apellido": "Ferreyra",
+    "email": "contacto@patitasdeloeste.org",
+    "ciudad": "Moreno",
+    "rol": "refugio",
+    "activo": true,
+    "refugioId": 1,
+    "preferencias": null,
+    "password": "$2a$10$AsJcfNrZPsHOivjml2AkuOQstWvuZ66qjb1evQiYUrpIyKEKPftUa"
+  },
+  {
+    "id": 3,
+    "nombre": "Diego",
+    "apellido": "Sosa",
+    "email": "hola@hogarcuatropatas.org",
+    "ciudad": "Morón",
+    "rol": "refugio",
+    "activo": true,
+    "refugioId": 2,
+    "preferencias": null,
+    "password": "$2a$10$et1ha4yV4J/7kdUA34HrnOSvMkyXTc085sKhMZzHLX1xwg8yL/YjK"
+  },
+  {
+    "id": 4,
+    "nombre": "Valeria",
+    "apellido": "Ponce",
+    "email": "info@huellitas.org.ar",
+    "ciudad": "CABA",
+    "rol": "refugio",
+    "activo": true,
+    "refugioId": 3,
+    "preferencias": null,
+    "password": "$2a$10$vh0a1VQO0YEcFAy5bCSdcO8NkJ/55zcZ8XgDm37G2lWrJ9Ehb8T36"
+  },
+  {
+    "id": 5,
+    "nombre": "Sofía",
+    "apellido": "Ramírez",
+    "email": "sofia.ramirez@gmail.com",
+    "ciudad": "Moreno",
+    "rol": "adoptante",
+    "activo": true,
+    "refugioId": null,
+    "preferencias": {
+      "especie": "Perro",
+      "tamano": "Mediano",
+      "rangoEdad": "joven",
+      "sexo": "Hembra",
+      "ciudad": "Moreno"
+    },
+    "password": "$2a$10$IUsQK1oMs4zQcyeypNYhjuKv258Mxt3ECGBvOYek2XXLLJBFr/v4C"
+  },
+  {
+    "id": 6,
+    "nombre": "Martín",
+    "apellido": "Quiroga",
+    "email": "martin.quiroga@gmail.com",
+    "ciudad": "Haedo",
+    "rol": "adoptante",
+    "activo": true,
+    "refugioId": null,
+    "preferencias": {
+      "especie": "Gato",
+      "tamano": "Pequeño",
+      "rangoEdad": "cachorro",
+      "sexo": "Macho",
+      "ciudad": "Haedo"
+    },
+    "password": "$2a$10$zH.OI1Zz6s6cu7xih.7.L.I2AIlHSDvt243rXGvukwA/7K0BP90s."
+  },
+  {
+    "id": 7,
+    "nombre": "Camila",
+    "apellido": "Ibarra",
+    "email": "camila.ibarra@gmail.com",
+    "ciudad": "Ramos Mejía",
+    "rol": "adoptante",
+    "activo": true,
+    "refugioId": null,
+    "preferencias": {
+      "especie": "Perro",
+      "tamano": "Grande",
+      "rangoEdad": "adulto",
+      "sexo": "Macho",
+      "ciudad": "Ramos Mejía"
+    },
+    "password": "$2a$10$CIZnYXjJmhiCklE9Id5CCeAY4AmtvOfLCduqogpqVfM7JIYaUaSpK"
+  },
+  {
+    "id": 8,
+    "nombre": "Rodrigo",
+    "apellido": "Peralta",
+    "email": "rodrigo.peralta@gmail.com",
+    "ciudad": "Morón",
+    "rol": "adoptante",
+    "activo": false,
+    "refugioId": null,
+    "preferencias": {
+      "especie": "Perro",
+      "tamano": "Pequeño",
+      "rangoEdad": "senior",
+      "sexo": "Hembra",
+      "ciudad": "Morón"
+    },
+    "password": "$2a$10$COv38Iwxw3iZoQfAg6Fs/.Xy0sTMaRrjYTWJXnhS9WL8djzS8qAl6"
+  }
+]

@@ -31,3 +31,8 @@ dist-ssr
 
 # Firebase
 .firebase
+
+# Datos de trabajo de la API. Se crean solos desde backend/src/data/semilla
+# la primera vez que arranca el servidor, y cambian al usar la aplicación,
+# así que no van al repositorio (darían conflictos entre nosotras).
+backend/src/data/*.json

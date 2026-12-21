@@ -1,0 +1,18 @@
+[
+  {
+    "usuarioId": 5,
+    "mascotaId": 1
+  },
+  {
+    "usuarioId": 5,
+    "mascotaId": 4
+  },
+  {
+    "usuarioId": 6,
+    "mascotaId": 9
+  },
+  {
+    "usuarioId": 7,
+    "mascotaId": 10
+  }
+]

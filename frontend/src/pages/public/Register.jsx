@@ -19,32 +19,26 @@ const VACIO = {
 };
 
 export default function Register() {
-  const { registrar, buscarPorEmail } = useAuth();
+  const { registrar } = useAuth();
   const navegar = useNavigate();
 
   const [datos, setDatos] = useState(VACIO);
   const [errores, setErrores] = useState({});
   const [errorGeneral, setErrorGeneral] = useState('');
+  const [enviando, setEnviando] = useState(false);
 
   function cambiar(campo, valor) {
     setDatos((actual) => ({ ...actual, [campo]: valor }));
     setErrorGeneral('');
   }
 
-  function enviar(evento) {
+  async function enviar(evento) {
     evento.preventDefault();
 
     const encontrados = validarFormulario({
       nombre: [() => requerido(datos.nombre, 'El nombre')],
       apellido: [() => requerido(datos.apellido, 'El apellido')],
-      email: [
-        () => validarEmail(datos.email),
-        // RN01: el correo electrónico tiene que ser único.
-        () =>
-          buscarPorEmail(datos.email)
-            ? 'Ya existe una cuenta con ese correo.'
-            : null,
-      ],
+      email: [() => validarEmail(datos.email)],
       password: [
         () => requerido(datos.password, 'La contraseña'),
         () => longitudMinima(datos.password, 4, 'La contraseña'),
@@ -55,7 +49,11 @@ export default function Register() {
     setErrores(encontrados);
     if (Object.keys(encontrados).length > 0) return;
 
-    const resultado = registrar(datos);
+    // RN01: que el correo sea único lo comprueba la API, que es la única que
+    // ve todas las cuentas. Si ya existe, devuelve el mensaje y lo mostramos.
+    setEnviando(true);
+    const resultado = await registrar(datos);
+    setEnviando(false);
 
     if (!resultado.ok) {
       setErrorGeneral(resultado.error);
@@ -172,8 +170,13 @@ export default function Register() {
                   </Col>
 
                   <Col xs={12}>
-                    <Button type="submit" variant="primary" className="w-100">
-                      Crear cuenta
+                    <Button
+                      type="submit"
+                      variant="primary"
+                      className="w-100"
+                      disabled={enviando}
+                    >
+                      {enviando ? 'Creando cuenta...' : 'Crear cuenta'}
                     </Button>
                   </Col>
                 </Row>

@@ -1,0 +1,156 @@
+[
+  {
+    "id": 1,
+    "mascotaId": 3,
+    "adoptanteId": 5,
+    "fecha": "2026-10-06",
+    "mensaje": "Vivo en un departamento con balcón cerrado y estoy casi todo el día en casa. Ya tuve gatos antes.",
+    "estado": "En evaluación",
+    "historial": [
+      {
+        "estado": "Pendiente",
+        "fecha": "2026-10-06",
+        "usuarioId": 5,
+        "motivo": "La adoptante envió la solicitud."
+      },
+      {
+        "estado": "En evaluación",
+        "fecha": "2026-10-08",
+        "usuarioId": 2,
+        "motivo": "El refugio tomó la solicitud para evaluarla."
+      }
+    ]
+  },
+  {
+    "id": 2,
+    "mascotaId": 11,
+    "adoptanteId": 7,
+    "fecha": "2026-10-08",
+    "mensaje": "Tengo casa con patio y trabajo medio día. Busco un perro joven para que acompañe a mi otra perra.",
+    "estado": "En evaluación",
+    "historial": [
+      {
+        "estado": "Pendiente",
+        "fecha": "2026-10-08",
+        "usuarioId": 7,
+        "motivo": "La adoptante envió la solicitud."
+      },
+      {
+        "estado": "En evaluación",
+        "fecha": "2026-10-10",
+        "usuarioId": 4,
+        "motivo": "El refugio tomó la solicitud para evaluarla."
+      }
+    ]
+  },
+  {
+    "id": 3,
+    "mascotaId": 9,
+    "adoptanteId": 6,
+    "fecha": "2026-10-12",
+    "mensaje": "Vivo solo en un departamento y quiero un gato tranquilo.",
+    "estado": "Pendiente",
+    "historial": [
+      {
+        "estado": "Pendiente",
+        "fecha": "2026-10-12",
+        "usuarioId": 6,
+        "motivo": "El adoptante envió la solicitud."
+      }
+    ]
+  },
+  {
+    "id": 4,
+    "mascotaId": 2,
+    "adoptanteId": 5,
+    "fecha": "2026-10-13",
+    "mensaje": "Tengo patio grande y ya adopté un perro de este refugio en 2024.",
+    "estado": "Pendiente",
+    "historial": [
+      {
+        "estado": "Pendiente",
+        "fecha": "2026-10-13",
+        "usuarioId": 5,
+        "motivo": "La adoptante envió la solicitud."
+      }
+    ]
+  },
+  {
+    "id": 5,
+    "mascotaId": 6,
+    "adoptanteId": 7,
+    "fecha": "2026-08-18",
+    "mensaje": "Busco una perra chica para departamento.",
+    "estado": "Aprobada",
+    "historial": [
+      {
+        "estado": "Pendiente",
+        "fecha": "2026-08-18",
+        "usuarioId": 7,
+        "motivo": "La adoptante envió la solicitud."
+      },
+      {
+        "estado": "En evaluación",
+        "fecha": "2026-08-20",
+        "usuarioId": 3,
+        "motivo": "El refugio tomó la solicitud para evaluarla."
+      },
+      {
+        "estado": "Aprobada",
+        "fecha": "2026-08-24",
+        "usuarioId": 3,
+        "motivo": "Entrevista realizada. La adopción se confirmó."
+      }
+    ]
+  },
+  {
+    "id": 6,
+    "mascotaId": 6,
+    "adoptanteId": 5,
+    "fecha": "2026-08-19",
+    "mensaje": "Me encantó Luna, vivo en un PH con patio chico.",
+    "estado": "Cancelada",
+    "historial": [
+      {
+        "estado": "Pendiente",
+        "fecha": "2026-08-19",
+        "usuarioId": 5,
+        "motivo": "La adoptante envió la solicitud."
+      },
+      {
+        "estado": "Cancelada",
+        "fecha": "2026-08-24",
+        "usuarioId": 3,
+        "motivo": "La mascota fue adoptada."
+      }
+    ]
+  },
+  {
+    "id": 7,
+    "mascotaId": 1,
+    "adoptanteId": 6,
+    "fecha": "2026-09-30",
+    "mensaje": "Quiero un perro para que cuide la casa.",
+    "estado": "Rechazada",
+    "historial": [
+      {
+        "estado": "Pendiente",
+        "fecha": "2026-09-30",
+        "usuarioId": 6,
+        "motivo": "El adoptante envió la solicitud."
+      },
+      {
+        "estado": "En evaluación",
+        "fecha": "2026-10-01",
+        "usuarioId": 2,
+        "motivo": "El refugio tomó la solicitud para evaluarla."
+      },
+      {
+        "estado": "Rechazada",
+        "fecha": "2026-10-03",
+        "usuarioId": 2,
+        "motivo": "No adoptamos para guardia. Se le ofrecieron otras mascotas del refugio."
+      }
+    ]
+  }
+]

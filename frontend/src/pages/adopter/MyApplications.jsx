@@ -18,10 +18,10 @@ export default function MyApplications() {
   const mias = solicitudesDeAdoptante(usuarioActual.id);
 
   // RN13: una solicitud activa se puede cancelar. Queda en el historial.
-  function cancelar(solicitud, nombreMascota) {
+   async function cancelar(solicitud, nombreMascota) {
     if (!window.confirm(`¿Cancelar tu solicitud por ${nombreMascota}?`)) return;
 
-    const resultado = cambiarEstadoSolicitud(
+   const resultado = await cambiarEstadoSolicitud(
       solicitud.id,
       ESTADOS_SOLICITUD.CANCELADA,
       usuarioActual.id,

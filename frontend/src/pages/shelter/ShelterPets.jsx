@@ -30,10 +30,10 @@ export default function ShelterPets() {
   // RN05 y RN06: el formulario ya validó los campos; acá se guarda y, si salió
   // bien, se cierra. Si salió mal, el resultado vuelve al formulario para que
   // muestre el error.
-  function guardar(datos) {
-    const resultado = editando
+   async function guardar(datos) {
+    const resultado = await (editando
       ? editarMascota(editando.id, datos)
-      : publicarMascota(datos);
+      : publicarMascota(datos));
 
     if (resultado.ok) {
       setAviso({
@@ -49,13 +49,13 @@ export default function ShelterPets() {
 
   // RN09: con solicitudes la publicación se desactiva; sin solicitudes se
   // elimina de verdad.
-  function quitar(mascota, tieneSolicitudes) {
+  async function quitar(mascota, tieneSolicitudes) {
     const pregunta = tieneSolicitudes
       ? `¿Desactivar la publicación de ${mascota.nombre}? Ya no va a recibir solicitudes.`
       : `¿Eliminar la publicación de ${mascota.nombre}? Esta acción no se puede deshacer.`;
     if (!window.confirm(pregunta)) return;
 
-    const resultado = eliminarMascota(mascota.id, tieneSolicitudes);
+    const resultado = await eliminarMascota(mascota.id, tieneSolicitudes);
     if (resultado.ok) {
       setAviso({
         variant: 'success',
