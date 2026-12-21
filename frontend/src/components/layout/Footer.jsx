@@ -1,6 +1,5 @@
 import { Col, Container, Row } from 'react-bootstrap';
 import { Link } from 'react-router-dom';
-import { restablecerDatos } from '../../hooks/useEstadoGuardado';
 
 export default function Footer() {
   return (
@@ -35,17 +34,12 @@ export default function Footer() {
             <p className="small text-body-secondary mb-1">
               Plataformas de Desarrollo — Escuela Da Vinci.
               <br />
-              Los datos son de ejemplo y se guardan en este navegador.
+              Los datos son de ejemplo y los guarda la API.
             </p>
-            {/* Por si al probar la aplicación se desordenan los datos: vuelve
-                todo al estado inicial. */}
-            <button
-              type="button"
-              className="btn btn-link btn-sm p-0 small"
-              onClick={restablecerDatos}
-            >
-              Restablecer datos de ejemplo
-            </button>
+            {/* Acá había un botón para restablecer los datos de ejemplo, que
+                borraba lo guardado en el navegador. Ya no tiene sentido:
+                los datos viven en el servidor, así que para volver al estado
+                inicial se corre `npm run seed` en la carpeta backend. */}
           </Col>
         </Row>
       </Container>

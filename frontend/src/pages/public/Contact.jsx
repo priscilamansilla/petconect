@@ -1,9 +1,15 @@
 import { useState } from 'react';
 import { Alert, Button, Card, Col, Container, Form, Row } from 'react-bootstrap';
-import { refugios } from '../../data/shelters';
+import { usePets } from '../../context/PetContext';
 import { email as validarEmail, requerido, validarFormulario } from '../../utils/validators';
 
 export default function Contact() {
+  // Los refugios vienen de la API, no del archivo de datos de ejemplo: si la
+  // administración da de alta uno nuevo, tiene que aparecer acá también.
+  // Solo se listan los activos (RN24).
+  const { refugios } = usePets();
+  const activos = refugios.filter((refugio) => refugio.activo);
+
   const [datos, setDatos] = useState({ nombre: '', email: '', mensaje: '' });
   const [errores, setErrores] = useState({});
   const [enviado, setEnviado] = useState(false);
@@ -87,7 +93,7 @@ export default function Contact() {
 
         <Col lg={5}>
           <h2 className="h5 mb-3">Refugios asociados</h2>
-          {refugios.map((refugio) => (
+          {activos.map((refugio) => (
             <Card className="mb-3" key={refugio.id}>
               <Card.Body>
                 <Card.Title as="h3" className="h6 mb-1">

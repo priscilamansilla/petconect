@@ -10,9 +10,9 @@
 
 import { restablecerDatos } from '../src/utils/storage.js';
 
-const coleccciones = restablecerDatos(true);
+const colecciones = restablecerDatos(true);
 
 console.log('Datos restablecidos:');
-for (const nombre of coleccciones) {
+for (const nombre of colecciones) {
   console.log(`  - ${nombre}.json`);
 }
